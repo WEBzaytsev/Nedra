@@ -1,5 +1,6 @@
+import { useId } from "react";
 import { ArrowRotateRight } from "@gravity-ui/icons";
-import { Button, Card, Flex, Icon, Slider, Text, Tooltip } from "@gravity-ui/uikit";
+import { Box, Button, Card, Flex, Icon, NumberInput, Text } from "@gravity-ui/uikit";
 import { useTranslation } from "react-i18next";
 
 const CHAR_OPTS = [
@@ -20,58 +21,66 @@ const PasswordGenerator = ({
   onUndo,
 }) => {
   const { t } = useTranslation();
+  const lengthId = useId();
+  const onlySelectedKey =
+    CHAR_KEYS.filter((key) => options[key]).length === 1
+      ? CHAR_KEYS.find((key) => options[key])
+      : null;
 
   return (
-    <Card type="container" view="filled" size="l">
-      <Flex direction="column" gap="spacing-4" minWidth="0" padding="spacing-4" as="section">
-        <Flex gap="spacing-2" alignItems="baseline" justifyContent="space-between">
-          <Text>{t("generator.length")}</Text>
-          <Text as="output" variant="subheader-2">
-            {options.length}
-          </Text>
+    <Card type="container" view="outlined" size="l">
+      <Flex direction="column" gap="spacing-3" minWidth="0" padding="spacing-3">
+        <Flex
+          direction={{ xs: "column", s: "row" }}
+          gap="spacing-3"
+          alignItems={{ xs: "stretch", s: "center" }}
+          minWidth="0"
+        >
+          <Flex gap="spacing-2" alignItems="center" flexShrink={0}>
+            <Text as="label" htmlFor={lengthId}>
+              {t("generator.length")}
+            </Text>
+            <Box width="80px" flexShrink={0}>
+              <NumberInput
+                id={lengthId}
+                value={options.length}
+                min={8}
+                max={64}
+                step={1}
+                size="l"
+                onUpdate={(value) => {
+                  if (value !== undefined) onChangeLength(value);
+                }}
+              />
+            </Box>
+          </Flex>
+          <Flex gap="spacing-2" minWidth="0" wrap="wrap" alignItems="center">
+            <Text>{t("generator.characterSets")}</Text>
+            {CHAR_OPTS.map(({ key, label }) => (
+              <Button
+                key={key}
+                size="l"
+                view="outlined"
+                selected={options[key]}
+                disabled={onlySelectedKey === key}
+                onClick={() => onToggleClass(key)}
+                aria-pressed={options[key]}
+              >
+                <Text variant="code-1">{label}</Text>
+              </Button>
+            ))}
+          </Flex>
         </Flex>
-        <Slider
-          value={options.length}
-          min={8}
-          max={64}
-          step={1}
-          onUpdate={onChangeLength}
-          aria-label={t("generator.length")}
-        />
-        <Flex gap="spacing-2" minWidth="0" wrap="wrap" alignItems="center">
-          {CHAR_OPTS.map(({ key, label }) => (
-            <Button
-              key={key}
-              type="button"
-              size="xl"
-              selected={options[key]}
-              view="outlined"
-              onClick={() => onToggleClass(key)}
-              aria-pressed={options[key]}
-            >
-              <Text wordBreak="break-word" variant="code-1">
-                {label}
-              </Text>
-            </Button>
-          ))}
-        </Flex>
-        <Flex gap="spacing-2" justifyContent="space-between" wrap="wrap">
+        <Flex direction="column" gap="spacing-2">
           {canUndo && (
-            <Button type="button" size="xl" view="flat-secondary" onClick={onUndo}>
+            <Button type="button" size="xl" view="flat-secondary" width="max" onClick={onUndo}>
               {t("generator.undoReplacement")}
             </Button>
           )}
-          <Tooltip content={t("generator.regenerate")}>
-            <Button
-              type="button"
-              size="xl"
-              view="flat-secondary"
-              onClick={onRegenerate}
-              aria-label={t("generator.regenerate")}
-            >
-              <Icon data={ArrowRotateRight} />
-            </Button>
-          </Tooltip>
+          <Button type="button" size="xl" view="action" width="max" onClick={onRegenerate}>
+            <Icon data={ArrowRotateRight} />
+            {t("entry.actions.generatePassword")}
+          </Button>
         </Flex>
       </Flex>
     </Card>

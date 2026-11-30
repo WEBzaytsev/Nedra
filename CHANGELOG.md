@@ -2,6 +2,11 @@
 
 This file records public Nedra releases.
 
+## [5.0.8] - 2026-11-30
+
+- Kept frequent vault row actions stable from the first frame instead of adding them after layout measurement.
+- Reworked the entry password generator into a compact, explicit flow for length, character sets, generation and undo.
+
 ## [5.0.7] - 2026-11-27
 
 - Moved bulk-selection actions above the vault list and open entry, keeping them usable without narrowing the entry details.
@@ -63,6 +68,7 @@ This file records public Nedra releases.
 - Multi-architecture container images with deterministic CycloneDX SBOMs, BuildKit provenance, and keyless cosign signatures.
 - Checked installation snapshots, integrity verification, rollback gates, and reproducible release manifests.
 
+[5.0.8]: https://github.com/WEBzaytsev/Nedra/releases/tag/v5.0.8
 [5.0.7]: https://github.com/WEBzaytsev/Nedra/releases/tag/v5.0.7
 [5.0.6]: https://github.com/WEBzaytsev/Nedra/releases/tag/v5.0.6
 [5.0.5]: https://github.com/WEBzaytsev/Nedra/releases/tag/v5.0.5

@@ -565,9 +565,7 @@ const PasswordFormDialog = ({
                 adornment={
                   <Tooltip
                     content={t(
-                      showGenerator
-                        ? "entry.actions.closeGenerator"
-                        : "entry.actions.generatePassword"
+                      showGenerator ? "entry.actions.closeGenerator" : "entry.actions.openGenerator"
                     )}
                   >
                     <Button
@@ -579,7 +577,7 @@ const PasswordFormDialog = ({
                       aria-label={t(
                         showGenerator
                           ? "entry.actions.closeGenerator"
-                          : "entry.actions.generatePassword"
+                          : "entry.actions.openGenerator"
                       )}
                     >
                       <Icon data={MagicWand} />

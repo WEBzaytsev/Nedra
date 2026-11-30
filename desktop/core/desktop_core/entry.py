@@ -6,7 +6,7 @@ import sys
 import time
 from pathlib import Path
 
-CORE_VERSION = "5.0.7"
+CORE_VERSION = "5.0.8"
 
 
 async def serve(proto_in, proto_out, data_dir, applied, started):

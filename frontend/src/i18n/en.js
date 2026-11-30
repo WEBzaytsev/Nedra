@@ -407,6 +407,7 @@ const en = {
       hideValue: "Hide value when viewing the entry",
       removeField: "Remove field",
       closeGenerator: "Close generator",
+      openGenerator: "Open password generator",
       generatePassword: "Generate password",
       addField: "Add field",
     },
@@ -421,8 +422,8 @@ const en = {
     show: "Show",
   },
   generator: {
-    length: "Password length",
-    regenerate: "Generate another password",
+    length: "Length",
+    characterSets: "Characters",
     undoReplacement: "Restore previous password",
   },
   strength: {

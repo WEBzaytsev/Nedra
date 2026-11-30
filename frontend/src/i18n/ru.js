@@ -442,6 +442,7 @@ const ru = {
       hideValue: "Скрывать значение при просмотре",
       removeField: "Удалить поле",
       closeGenerator: "Закрыть генератор",
+      openGenerator: "Открыть генератор паролей",
       generatePassword: "Сгенерировать пароль",
       addField: "Добавить поле",
     },
@@ -456,8 +457,8 @@ const ru = {
     show: "Показать",
   },
   generator: {
-    length: "Длина пароля",
-    regenerate: "Сгенерировать другой пароль",
+    length: "Длина",
+    characterSets: "Символы",
     undoReplacement: "Вернуть прежний пароль",
   },
   strength: {
