@@ -3,6 +3,7 @@ from fastapi import APIRouter, Request
 from api.endpoints.deps import (
     AuthContextDep,
     DeviceUnlockCRUDDep,
+    PasswordChangeContextDep,
     SecurityFactorCRUDDep,
 )
 from api.rate_limit import limiter, rate
@@ -72,7 +73,7 @@ async def remove_key(
 async def step_up_options(
     request: Request,
     body: SecurityKeyStepUpOptionsPayload,
-    context: AuthContextDep,
+    context: PasswordChangeContextDep,
     factors: SecurityFactorCRUDDep,
 ) -> SecurityKeyStepUpOptions:
     return await factors.step_up_options(context, body.action, body.context)
