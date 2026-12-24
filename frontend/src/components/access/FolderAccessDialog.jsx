@@ -7,6 +7,7 @@ import {
   Divider,
   Grid,
   Label,
+  PlaceholderContainer,
   Select,
   TextInput,
 } from "@gravity-ui/uikit";
@@ -335,9 +336,7 @@ const FolderAccessDialog = ({ open, onClose }) => {
             <Divider />
             {folders.length === 0 ? (
               !loadError && (
-                <Text as="div" color="secondary" wordBreak="break-word">
-                  {t("folderAccess.empty")}
-                </Text>
+                <PlaceholderContainer size="s" direction="column" title={t("folderAccess.empty")} />
               )
             ) : (
               <Flex direction="column" gap="spacing-6" minWidth="0">

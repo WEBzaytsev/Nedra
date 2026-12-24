@@ -8,6 +8,7 @@ import {
   Col,
   Divider,
   NumberInput,
+  PlaceholderContainer,
   Row,
   Switch,
   Tab,
@@ -348,7 +349,11 @@ const SettingsModal = ({ open, onClose }) => {
                       ))}
                     </Flex>
                   ) : (
-                    <Text color="secondary">{t("extension.empty")}</Text>
+                    <PlaceholderContainer
+                      size="s"
+                      direction="column"
+                      title={t("extension.empty")}
+                    />
                   ))}
               </Flex>
             )}

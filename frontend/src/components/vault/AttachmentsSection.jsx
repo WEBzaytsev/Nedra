@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileArrowDown, Paperclip, TrashBin } from "@gravity-ui/icons";
-import { Button, Flex, Icon, Text, Tooltip, useFileInput } from "@gravity-ui/uikit";
+import {
+  Button,
+  Flex,
+  Icon,
+  PlaceholderContainer,
+  Text,
+  Tooltip,
+  useFileInput,
+} from "@gravity-ui/uikit";
 import { useStoreActions } from "easy-peasy";
 import { useTranslation } from "react-i18next";
 
@@ -101,9 +109,7 @@ const AttachmentsSection = ({ passwordName, onChanged, readOnly = false }) => {
   return (
     <Flex direction="column" gap="spacing-3" minWidth="0">
       {attachments.length === 0 ? (
-        <Text as="div" color="secondary" wordBreak="break-word">
-          {t("attachments.empty")}
-        </Text>
+        <PlaceholderContainer size="s" direction="column" title={t("attachments.empty")} />
       ) : (
         <Flex direction="column" gap="spacing-2" minWidth="0">
           {attachments.map((attachment) => (

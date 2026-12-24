@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Flex, Text, Button, Col, Divider, Row, Select, TextInput } from "@gravity-ui/uikit";
+import {
+  Alert,
+  Flex,
+  Text,
+  Button,
+  Col,
+  Divider,
+  PlaceholderContainer,
+  Row,
+  Select,
+  TextInput,
+} from "@gravity-ui/uikit";
 import { useStoreActions, useStoreState } from "easy-peasy";
 import { useTranslation } from "react-i18next";
 import Dialog from "../TaskSurface";
@@ -179,9 +190,7 @@ const GroupManagementDialog = ({ open, onClose }) => {
 
             {groups.length === 0 ? (
               !loadError && (
-                <Text as="div" color="secondary" wordBreak="break-word">
-                  {t("groups.empty")}
-                </Text>
+                <PlaceholderContainer size="s" direction="column" title={t("groups.empty")} />
               )
             ) : (
               <Row gap="spacing-6">

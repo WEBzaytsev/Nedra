@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Flex, Switch, Text } from "@gravity-ui/uikit";
+import { Alert, Button, Flex, PlaceholderContainer, Switch, Text } from "@gravity-ui/uikit";
 import { useTranslation } from "react-i18next";
 
 import { allowExtensions, extensionStatus, unpairBrowser } from "../../platform/extension";
@@ -40,7 +40,10 @@ export default function DesktopExtensionSettings({ open }) {
     }
   };
 
-  if (!status) return <Text color="secondary">{t("desktopExtension.unavailable")}</Text>;
+  if (!status)
+    return (
+      <PlaceholderContainer size="s" direction="column" title={t("desktopExtension.unavailable")} />
+    );
   return (
     <Flex direction="column" gap="spacing-4" minWidth="0">
       <Flex alignItems="center" gap="spacing-3" justifyContent="space-between">
@@ -112,7 +115,7 @@ export default function DesktopExtensionSettings({ open }) {
             </Flex>
           ))
         ) : (
-          <Text color="secondary">{t("desktopExtension.empty")}</Text>
+          <PlaceholderContainer size="s" direction="column" title={t("desktopExtension.empty")} />
         )}
       </Flex>
     </Flex>

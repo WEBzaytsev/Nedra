@@ -1,6 +1,15 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { ArrowUturnCcwLeft, TrashBin } from "@gravity-ui/icons";
-import { Text, Flex, Button, Checkbox, Icon, Tooltip, useLayoutContext } from "@gravity-ui/uikit";
+import {
+  Text,
+  Flex,
+  Button,
+  Checkbox,
+  Icon,
+  PlaceholderContainer,
+  Tooltip,
+  useLayoutContext,
+} from "@gravity-ui/uikit";
 import Dialog from "../TaskSurface";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -108,9 +117,7 @@ const TrashDialog = ({ open, trash, onClose, onRestore, onPurge, onBulkRestore, 
           <Dialog.Header caption={t("vault.trash")} id={titleId} />
           <Dialog.Body hasBorders>
             {trash.length === 0 ? (
-              <Text as="div" color="secondary" wordBreak="break-word">
-                {t("trashDialog.empty")}
-              </Text>
+              <PlaceholderContainer size="s" direction="column" title={t("trashDialog.empty")} />
             ) : (
               <Flex direction="column" gap="spacing-2" minWidth="0" aria-label={t("vault.trash")}>
                 {restorable.length > 0 && (

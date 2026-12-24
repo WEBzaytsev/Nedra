@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Flex, Text, Button, Col, Row, Select } from "@gravity-ui/uikit";
+import {
+  Alert,
+  Flex,
+  Text,
+  Button,
+  Col,
+  PlaceholderContainer,
+  Row,
+  Select,
+} from "@gravity-ui/uikit";
 import Dialog from "../TaskSurface";
 import { useStoreActions } from "easy-peasy";
 import { useTranslation } from "react-i18next";
@@ -208,9 +217,7 @@ const UserFolderAccessDialog = ({ open, user, onClose }) => {
           </Text>
           {items.length === 0
             ? !loadError && (
-                <Text as="div" color="secondary" wordBreak="break-word">
-                  {t("folderAccess.empty")}
-                </Text>
+                <PlaceholderContainer size="s" direction="column" title={t("folderAccess.empty")} />
               )
             : items.map((item) => (
                 <AccessRow

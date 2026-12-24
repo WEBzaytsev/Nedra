@@ -12,6 +12,7 @@ import {
   Menu,
   MenuDivider,
   MenuItem,
+  PlaceholderContainer,
   Select,
   Switch,
   TextInput,
@@ -301,7 +302,7 @@ const UsersPage = () => {
               />
             )}
             {!listLoading && !listError && users.length === 0 && (
-              <Text color="secondary">{t("users.empty")}</Text>
+              <PlaceholderContainer size="s" direction="column" title={t("users.empty")} />
             )}
             {users.map((user) => {
               const isCurrent = user.id === currentUserId;
