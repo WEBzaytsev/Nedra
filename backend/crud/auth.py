@@ -8,6 +8,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.base import BaseCRUD
+from crud.connections import ConnectionsCRUD
 from crud.engine import after_commit, after_rollback
 from crud.master_password import _store, fetch_vault, key_material
 from crud.settings import SettingsCRUD
@@ -230,8 +231,12 @@ class AuthCRUD(BaseCRUD):
         ).inactivity_ms()
         self.vault_sessions.set_idle_timeout(inactivity_ms)
 
-    def _open_session(self, user: UserModel, key: VaultKey) -> AuthResponse:
-        token = self.vault_sessions.open(key, user.id, credential_fingerprint(user))
+    def _open_session(
+        self, user: UserModel, key: VaultKey, connection_id: str | None = None
+    ) -> AuthResponse:
+        token = self.vault_sessions.open(
+            key, user.id, credential_fingerprint(user), connection_id
+        )
         after_rollback(self.session, lambda: self.vault_sessions.revoke(token))
         return AuthResponse(
             valid=True,
@@ -304,7 +309,9 @@ class AuthCRUD(BaseCRUD):
         await self._refresh_timeout()
         return self._open_session(user, key)
 
-    async def login(self, username: str, password: str) -> AuthResponse:
+    async def login(
+        self, username: str, password: str, ticket: str | None = None
+    ) -> AuthResponse:
         user = await self.session.scalar(
             select(UserModel).where(
                 UserModel.username == username,
@@ -340,8 +347,15 @@ class AuthCRUD(BaseCRUD):
             return AuthResponse(valid=False)
         if not key.matches(canonical.key_check):
             raise InvalidRequest(_DAMAGED)
+        connection_id = None
+        if ticket is not None:
+            connection_id = self.vault_sessions.redeem_ticket(ticket, current.id)
+            if connection_id is None or not await ConnectionsCRUD(
+                self.session, self.vault_sessions
+            ).touch(connection_id):
+                return AuthResponse(valid=False)
         await self._refresh_timeout()
-        return self._open_session(current, key)
+        return self._open_session(current, key, connection_id)
 
     async def login_primary(self, password: str) -> AuthResponse:
         vault = await fetch_vault(self.session)
@@ -355,7 +369,7 @@ class AuthCRUD(BaseCRUD):
         return await self.login(user.username, password)
 
     async def login_extension(
-        self, username: str, password: str, browser: str, client: str | None
+        self, username: str, password: str, browser: str, client: str
     ) -> ExtensionSessionCreated | None:
         response = await self.login(username, password)
         if not response.valid or response.session_token is None:
@@ -364,14 +378,16 @@ class AuthCRUD(BaseCRUD):
         key = self.vault_sessions.resolve(full_token)
         user_id = self.vault_sessions.user_id(full_token)
         fingerprint = self.vault_sessions.credential_fingerprint(full_token)
-        token, handle = self.vault_sessions.open_extension(
+        token = self.vault_sessions.open_extension(
             key, user_id, fingerprint, browser, client
         )
         self.vault_sessions.revoke(full_token, scope=Scope.FULL)
         after_rollback(self.session, lambda: self.vault_sessions.revoke(token))
+        await ConnectionsCRUD(self.session, self.vault_sessions).attach_extension(
+            token, browser, client
+        )
         return ExtensionSessionCreated(
             session_token=token,
-            id=handle,
             idle_timeout_ms=self.vault_sessions.idle_timeout_ms,
         )
 
@@ -536,6 +552,8 @@ class AuthCRUD(BaseCRUD):
             user.role = role
         if active is not None:
             user.active = active
+        if active is False:
+            await ConnectionsCRUD(self.session, self.vault_sessions).revoke_all(user.id)
         if role is not None or active is False:
             after_commit(
                 self.session,
@@ -668,6 +686,7 @@ class AuthCRUD(BaseCRUD):
                 target_user_id=current.id,
             )
         )
+        await ConnectionsCRUD(self.session, self.vault_sessions).revoke_all(current.id)
         await self.session.flush()
         after_commit(self.session, lambda: self.vault_sessions.revoke_user(user_id))
         return self.to_user(current)

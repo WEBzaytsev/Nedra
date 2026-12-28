@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from errors import (
+    ConnectionRevoked,
     Forbidden,
     InvalidKey,
     InvalidRequest,
@@ -29,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 _ERROR_RESPONSES: tuple[tuple[type[VaultError], int, str | None], ...] = (
     (SessionRequired, status.HTTP_401_UNAUTHORIZED, "invalid_session"),
+    (ConnectionRevoked, status.HTTP_401_UNAUTHORIZED, "revoked"),
     (InvalidKey, status.HTTP_403_FORBIDDEN, "invalid_key"),
     (WrongScope, status.HTTP_403_FORBIDDEN, "extension_scope"),
     (OriginMismatch, status.HTTP_409_CONFLICT, "origin_mismatch"),

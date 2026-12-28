@@ -40,3 +40,7 @@ class VaultBusy(VaultError):
 
 class VaultDamaged(VaultError):
     pass
+
+
+class ConnectionRevoked(VaultError):
+    pass

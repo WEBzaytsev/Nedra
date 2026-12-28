@@ -158,6 +158,33 @@ class UserRecoveryModel(BaseModel):
     key_check: Mapped[bytes] = mapped_column(LargeBinary)
 
 
+class ClientConnectionModel(BaseModel):
+    __tablename__ = "client_connections"
+    __table_args__ = (
+        CheckConstraint("kind IN ('desktop', 'extension')", name="ck_connections_kind"),
+        CheckConstraint("length(name) BETWEEN 1 AND 64", name="ck_connections_name"),
+        UniqueConstraint("user_id", "kind", "client_key", name="uq_connections_client"),
+    )
+
+    id: Mapped[str] = mapped_column(String(22), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str] = mapped_column(String(64))
+    client_key: Mapped[str] = mapped_column(String(43))
+    grant_digest: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    grant_prev_digest: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP, default=utc_now, server_default=func.current_timestamp()
+    )
+    last_used_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP, default=utc_now, server_default=func.current_timestamp()
+    )
+    grant_expires_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
+
+
 class EntryModel(BaseModel):
     __tablename__ = "entries"
     __table_args__ = (

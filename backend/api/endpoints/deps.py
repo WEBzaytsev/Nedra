@@ -9,6 +9,7 @@ from api.path_guard import entry_name
 from crud.access import AuthorizedAttachmentCRUD, AuthorizedPasswordCRUD, EntryACL
 from crud.auth import AuthContext, AuthCRUD
 from crud.backup import BackupCRUD
+from crud.connections import ConnectionsCRUD
 from crud.damage import DamageCRUD
 from crud.engine import Database
 from crud.extension import ExtensionCRUD
@@ -39,12 +40,9 @@ _READ_ONLY_ROUTES = frozenset(
         "master-password:unlock",
         "master-password:session-activity",
         "passwords:backup",
-        "extension:unlock",
         "extension:handoff-start",
         "extension:handoff-approve",
-        "extension:handoff-redeem",
         "extension:handoff-cancel",
-        "extension:disconnect",
         "extension:matches",
         "extension:search",
         "extension:credential",
@@ -83,6 +81,15 @@ async def get_settings_crud(
 
 
 AuthCRUDDep = Annotated[AuthCRUD, Depends(get_auth_crud)]
+
+
+async def get_connections_crud(
+    session: SessionDep, vault_sessions: VaultSessionsDep
+) -> ConnectionsCRUD:
+    return ConnectionsCRUD(session, vault_sessions)
+
+
+ConnectionsCRUDDep = Annotated[ConnectionsCRUD, Depends(get_connections_crud)]
 
 
 async def get_vault_access(
