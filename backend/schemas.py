@@ -20,6 +20,7 @@ from validators import (
     require_unicode_text,
     validate_master_password_strength,
 )
+from vault_sessions import DesktopHandoffState
 
 _MAX_TAGS = 20
 _MAX_TAG_LENGTH = 40
@@ -563,7 +564,7 @@ class DesktopConnectionAnswer(BaseModel):
 
 
 class DesktopConnectionStatus(BaseModel):
-    state: Literal["pending", "approved", "denied", "expired", "unavailable"]
+    state: DesktopHandoffState
     connection_id: str | None = None
     grant: str | None = None
 

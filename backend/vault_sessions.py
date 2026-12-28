@@ -8,10 +8,12 @@ from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from errors import SessionRequired, WrongScope
 from helpers import VaultKey
+
+DesktopHandoffState = Literal["pending", "approved", "denied", "expired", "unavailable"]
 
 TOKEN_BYTES = 32
 HANDLE_BYTES = 16
@@ -90,7 +92,7 @@ class _DesktopHandoff:
     device_id: str
     code: str
     created: Instant
-    state: str = "pending"
+    state: DesktopHandoffState = "pending"
     user_id: int | None = None
 
 
@@ -339,7 +341,7 @@ class VaultSessions:
 
     def poll_desktop_handoff(
         self, request: str, secret: str, verifier: str
-    ) -> tuple[str, DesktopApproval | None]:
+    ) -> tuple[DesktopHandoffState, DesktopApproval | None]:
         now = self._clock()
         request_digest = _digest(request)
         with self._lock:
