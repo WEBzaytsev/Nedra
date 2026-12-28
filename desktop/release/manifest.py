@@ -79,6 +79,16 @@ def generate(root, version, commit, verifier, public_key):
     assert sbom["metadata"]["component"]["version"] == version
     assert {row["value"] for row in sbom["metadata"]["properties"]} >= {commit}
     expected.add(sbom_name)
+    # The packager's own digests are the reference: a package changed after it was built aborts.
+    packaged = dict(
+        line.split("  ", 1)[::-1]
+        for line in (root / "extension-SHA256SUMS").read_text().splitlines()
+    )
+    extension = {f"nedra-extension-{b}-{version}.zip" for b in ("chromium", "firefox")}
+    assert set(packaged) == extension
+    for name in sorted(extension):
+        assert hashlib.sha256((root / name).read_bytes()).hexdigest() == packaged[name]
+    expected |= extension
     sums = []
     for name in sorted(expected):
         sums.append(

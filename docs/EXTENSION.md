@@ -23,14 +23,15 @@ from one of two places, chosen in its settings:
 
 | Browser | Recommended | Without a store |
 |---|---|---|
-| Chrome, Brave, Vivaldi | Chrome Web Store (listing pending) | Load unpacked from `nedra-extension-chromium-X.Y.Z.zip` |
-| Edge | Chrome Web Store, or Edge Add-ons later | Load unpacked |
-| Opera | Chrome Web Store through Opera's "Install Chrome Extensions" | Load unpacked |
-| Firefox | addons.mozilla.org (listing pending) | The signed `nedra-extension-firefox-X.Y.Z.xpi` from the GitHub release |
+| Chrome, Brave, Vivaldi | Chrome Web Store (not available yet) | Load unpacked from `nedra-extension-chromium-X.Y.Z.zip` |
+| Edge | Chrome Web Store (not available yet) | Load unpacked |
+| Opera | Chrome Web Store (not available yet) | Load unpacked |
+| Firefox | addons.mozilla.org (not available yet) | Temporary add-on from `nedra-extension-firefox-X.Y.Z.zip` (see below) |
 
-Until the store listings exist, use the files attached to each
-[GitHub release](https://github.com/WEBzaytsev/Nedra/releases/latest). Settings →
-**Browser extension** in Nedra links here.
+The store listings and a signed Firefox package do not exist yet. Every
+[GitHub release](https://github.com/WEBzaytsev/Nedra/releases/latest) attaches
+`nedra-extension-chromium-X.Y.Z.zip`, `nedra-extension-firefox-X.Y.Z.zip` and
+`SHA256SUMS`. Settings → **Browser extension** in Nedra links here.
 
 ### Load unpacked (Chromium browsers)
 
@@ -49,13 +50,12 @@ Things to know about this path:
 - Loading unknown unpacked extensions is a habit worth not forming. Do it only for files
   you checked against `SHA256SUMS`.
 
-### Signed XPI (Firefox)
+### Firefox
 
-Download `nedra-extension-firefox-X.Y.Z.xpi` from the release and open it in
-Firefox (drag it onto a window, or `about:addons` → gear → **Install Add-on From
-File**). It is signed by Mozilla as an unlisted add-on, so release Firefox installs it.
-The unsigned `nedra-extension-firefox-X.Y.Z.zip` (the package sent to Mozilla) only
-loads as a temporary add-on (`about:debugging`) or in Developer Edition, Nightly and ESR
+A signed `.xpi` (installable in release Firefox) is **not available yet**: the release
+has no such file. `nedra-extension-firefox-X.Y.Z.zip` from the release (check it first,
+below) is unsigned, so it loads only as a temporary add-on (`about:debugging` → **Load
+Temporary Add-on**, until Firefox restarts) or in Developer Edition, Nightly and ESR
 with signing turned off.
 
 ## Desktop mode
@@ -236,9 +236,6 @@ shasum -a 256 -c SHA256SUMS --ignore-missing     # macOS
 sha256sum -c SHA256SUMS --ignore-missing         # Linux
 ```
 
-Each package also has a GitHub build provenance attestation:
-`gh attestation verify nedra-extension-chromium-X.Y.Z.zip --repo WEBzaytsev/Nedra`.
-
 ### Rebuild it yourself (reproducible build)
 
 The build is reproducible: the toolchain is pinned in `extension/package-lock.json`, the
@@ -253,10 +250,7 @@ npm ci                                   # Node 22
 node scripts/verify.mjs ~/Downloads/SHA256SUMS
 ```
 
-`verify.mjs` rebuilds both packages and prints `OK` or `MISMATCH` for each. The signed
-XPI differs from the zip only by Mozilla's `META-INF/` signature files: unzip both and
-compare the rest. To check a store install, compare the extension's folder in your
-browser profile with `extension/dist/chromium` after the build.
+`verify.mjs` rebuilds both packages and prints `OK` or `MISMATCH` for each.
 
 ## Troubleshooting
 

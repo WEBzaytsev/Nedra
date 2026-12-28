@@ -20,6 +20,8 @@ files = {
     for line in (root / "SHA256SUMS").read_text().splitlines()
 }
 files["SHA256SUMS"] = hashlib.sha256((root / "SHA256SUMS").read_bytes()).hexdigest()
+for name, digest in files.items():
+    assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest, name
 notes = Path(tempfile.mkdtemp(prefix="nedra-notes-")) / "notes.txt"
 changelog = Path("CHANGELOG.md").read_text()
 section = (
