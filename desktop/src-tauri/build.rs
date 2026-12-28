@@ -66,6 +66,7 @@ fn main() {
         "server_connect",
         "server_local",
         "server_disconnect",
+        "server_forget",
     ];
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(Box::leak(commands.into_boxed_slice())),

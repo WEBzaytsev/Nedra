@@ -123,7 +123,8 @@ pub fn run() {
         server::server_choice,
         server::server_connect,
         server::server_local,
-        server::server_disconnect
+        server::server_disconnect,
+        server::server_forget
     ]);
     let app = builder
         .setup(move |app| {
