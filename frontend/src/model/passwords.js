@@ -346,6 +346,7 @@ const Passwords = {
       );
       const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
       triggerDownload(response.data, `nedra_backup_${stamp}.nedrabackup`);
+      return true;
     } catch (err) {
       throw new Error(
         await errorDetail(err, IS_DESKTOP ? err.message : i18n.t("errors.backupFailed"))

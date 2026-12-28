@@ -393,7 +393,7 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
             rows = (await session.scalars(select(ClientConnectionModel))).all()
         self.assertEqual(len(rows), 1)
 
-    async def test_extension_unlock_upserts_and_revoke_blocks_it(self) -> None:
+    async def test_extension_unlock_upserts_and_reconnects_after_revoke(self) -> None:
         client = _device()
 
         async def unlock() -> str:
@@ -421,9 +421,13 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
         await self.revoke(self.admin_id, connection_id)
         with self.assertRaises(SessionRequired):
             self.sessions.resolve(second, scope=Scope.EXTENSION)
-        with self.assertRaises(ConnectionRevoked):
-            await unlock()
         self.assertEqual(self.sessions.live_connection_ids(), frozenset())
+        third = await unlock()
+        fresh = self.sessions.connection_id(third, scope=Scope.EXTENSION)
+        self.assertNotEqual(fresh, connection_id)
+        async with self.database.transaction(write=False) as session:
+            rows = (await session.scalars(select(ClientConnectionModel))).all()
+        self.assertEqual([row.id for row in rows], [fresh])
 
     async def test_revoke_all_keeps_the_calling_connection(self) -> None:
         keep, _ = await self.desktop(self.admin_id)

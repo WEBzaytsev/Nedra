@@ -222,12 +222,12 @@ export default function DesktopGate({ children }) {
         const choice = await invoke("server_choice");
         if (disposed) return;
         const selecting = sessionStorage.getItem(SERVER_SELECTION) !== null;
-        setAddress(choice.origin ?? "");
-        setSaved(Boolean(choice.origin));
+        const known = choice.origin ?? choice.previous_origin;
+        setAddress(known ?? "");
+        setSaved(Boolean(known));
         originRef.current = choice.origin ? new URL(choice.origin).origin : "";
         const initial = initialDesktopMode(choice, selecting);
         if (!initial.autoConnect) {
-          setServerState(choice.origin ? "closed" : "idle");
           show(initial.screen);
         } else {
           show(initial.screen);

@@ -134,9 +134,6 @@ export const messageOf = (error: unknown): string => {
     if (error.code === UNREACHABLE) {
       return t("bg_connection_help");
     }
-    if (error.code === "revoked") {
-      return t("bg_connection_revoked");
-    }
     return error.message;
   }
   reportUnexpected(error);

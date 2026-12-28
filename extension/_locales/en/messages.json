@@ -588,9 +588,6 @@
   "bg_connection_help": {
     "message": "Can't reach your Nedra. Check that it is running and that this browser trusts its certificate."
   },
-  "bg_connection_revoked": {
-    "message": "This browser's connection was revoked in Nedra, so it can't unlock the vault."
-  },
   "bg_unknown": {
     "message": "Something went wrong."
   },

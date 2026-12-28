@@ -2,6 +2,14 @@
 
 This file records public Nedra releases.
 
+## [6.0.1] - 2026-12-29
+
+- Signing in after a lock returns to the folder, favorites, password check, trash, group or settings section that was open. In 6.0.0 it opened **All entries** instead.
+- A revoked browser extension can connect again with the username and master password. In 6.0.0 that browser was refused for 30 days.
+- Desktop: a wrong password is reported before the backup file is chosen, and closing the save window is no longer shown as an error.
+- Desktop: after switching to the local vault, the last server address stays filled in and the server can still be forgotten.
+- Desktop: windows fit small screens, and the start screen no longer says that the server window is closed when none was open.
+
 ## [6.0.0] - 2026-12-28
 
 ### Breaking: hardware security keys and device unlock removed
