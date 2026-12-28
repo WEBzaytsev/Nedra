@@ -73,7 +73,7 @@ const MasterPassword = {
       actions.setLoading(false);
     }
   }),
-  recover: thunk(async (actions, { username, recoveryCode, password, returnTo }) => {
+  recover: thunk(async (actions, { username, recoveryCode, password, window, returnTo }) => {
     actions.setError(null);
     actions.setLoading(true);
     try {
@@ -81,6 +81,7 @@ const MasterPassword = {
         username,
         recovery_code: recoveryCode,
         new_password: password,
+        window,
       });
       if (!data.valid || !data.session_token || !data.user) {
         actions.setError(i18n.t("errors.invalidCredentials"));

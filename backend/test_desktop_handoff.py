@@ -244,6 +244,36 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ConnectionRevoked):
             await self.login("admin", self.admin_password, window)
 
+    async def test_password_change_and_recovery_keep_the_binding(self) -> None:
+        connection_id, grant = await self.desktop(self.admin_id)
+        window = await self.window(connection_id, grant)
+        token = await self.login("admin", self.admin_password, window)
+        assert token is not None
+        async with self.database.transaction() as session:
+            auth = AuthCRUD(session, self.sessions)
+            changed = await auth.change_password(
+                await auth.context(token), self.admin_password, "Changed-Pass-2026!"
+            )
+        self.assertEqual(
+            self.sessions.connection_id(changed.session_token), connection_id
+        )
+        assert changed.session_token is not None
+        async with self.database.transaction() as session:
+            auth = AuthCRUD(session, self.sessions)
+            code = await auth.create_recovery_code(
+                await auth.context(changed.session_token), "Changed-Pass-2026!"
+            )
+        async with self.database.transaction() as session:
+            recovered = await AuthCRUD(session, self.sessions).recover_password(
+                "admin", code.recovery_code, "Recovered-Pass-2026!", window
+            )
+        self.assertEqual(
+            self.sessions.connection_id(recovered.session_token), connection_id
+        )
+        await self.revoke(self.admin_id, connection_id)
+        with self.assertRaises(SessionRequired):
+            self.sessions.resolve(recovered.session_token)
+
     async def test_grant_rotates_and_reuse_revokes(self) -> None:
         connection_id, first = await self.desktop(self.admin_id)
         _, second = await self.exchange(connection_id, first)

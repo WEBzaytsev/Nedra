@@ -146,7 +146,13 @@ const LoginPage = () => {
       reportError(t("auth.validation.weakPassword"), "password", passwordRef);
       return;
     }
-    recover({ username, recoveryCode, password: value, returnTo: state?.returnTo });
+    recover({
+      username,
+      recoveryCode,
+      password: value,
+      window: sessionStorage.getItem(DESKTOP_WINDOW),
+      returnTo: state?.returnTo,
+    });
   };
 
   if (initialized === null)

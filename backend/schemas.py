@@ -126,10 +126,11 @@ class AuthPayload(BaseModel):
         return value
 
 
+WindowKey = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+
+
 class LoginPayload(AuthPayload):
-    window: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")] | None = (
-        None
-    )
+    window: WindowKey | None = None
 
     model_config = ConfigDict(extra="forbid")
 
@@ -171,6 +172,7 @@ class RecoverPasswordPayload(BaseModel):
     username: Username
     recovery_code: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=1, max_length=1024)
+    window: WindowKey | None = None
 
     @field_validator("recovery_code")
     @classmethod

@@ -761,7 +761,11 @@ class AuthCRUD(BaseCRUD):
         return RecoveryStatus(configured=False)
 
     async def recover_password(
-        self, username: str, supplied_code: str, new_password: str
+        self,
+        username: str,
+        supplied_code: str,
+        new_password: str,
+        window: str | None = None,
     ) -> RecoveryAuthResponse:
         normalized = normalize_recovery_code(supplied_code)
         user = await self.session.scalar(
@@ -810,6 +814,13 @@ class AuthCRUD(BaseCRUD):
             or not key.matches(canonical.key_check)
         ):
             return RecoveryAuthResponse(valid=False)
+        connection_id = None
+        if window is not None:
+            connection_id = self.vault_sessions.window_connection(window, current.id)
+            if connection_id is None or not await ConnectionsCRUD(
+                self.session, self.vault_sessions
+            ).touch(connection_id):
+                return RecoveryAuthResponse(valid=False)
         store_user_material(current, replacement)
         current.must_change_password = False
         if vault.owner_user_id == current.id:
@@ -825,7 +836,7 @@ class AuthCRUD(BaseCRUD):
             )
         )
         await self._refresh_timeout()
-        response = self._open_session(current, key)
+        response = self._open_session(current, key, connection_id)
         token = response.session_token
         assert token is not None
         after_commit(
@@ -916,7 +927,9 @@ class AuthCRUD(BaseCRUD):
         if not open_session:
             after_commit(self.session, lambda: self.vault_sessions.revoke_user(user_id))
             return AuthResponse(valid=True)
-        response = self._open_session(user, key)
+        # Raises when the session was revoked meanwhile, so no new one opens.
+        connection_id = self.vault_sessions.connection_id(context.token)
+        response = self._open_session(user, key, connection_id)
         token = response.session_token
         assert token is not None
         after_commit(

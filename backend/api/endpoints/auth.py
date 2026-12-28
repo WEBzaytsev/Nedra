@@ -58,7 +58,7 @@ async def recover_password(
     request: Request, body: RecoverPasswordPayload, crud: AuthCRUDDep
 ) -> RecoveryAuthResponse:
     return await crud.recover_password(
-        body.username, body.recovery_code, body.new_password
+        body.username, body.recovery_code, body.new_password, body.window
     )
 
 
