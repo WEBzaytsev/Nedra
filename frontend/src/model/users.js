@@ -2,7 +2,6 @@ import { action, thunk } from "easy-peasy";
 
 import apiClient from "../api/client";
 import { errorDetail } from "../lib/http";
-import { securityKeyStepUp } from "../lib/securityStepUp";
 import i18n from "../i18n";
 
 const Users = {
@@ -23,18 +22,7 @@ const Users = {
 
   create: thunk(async (actions, payload) => {
     try {
-      const securityKeyAssertion =
-        payload.role === "service"
-          ? await securityKeyStepUp("service-token-create", {
-              current_password: payload.current_password,
-              target_role: payload.role,
-              target_username: payload.username,
-            })
-          : undefined;
-      const { data } = await apiClient.post("/users", {
-        ...payload,
-        security_key_assertion: securityKeyAssertion,
-      });
+      const { data } = await apiClient.post("/users", payload);
       await actions.get();
       return data;
     } catch (err) {
@@ -61,15 +49,9 @@ const Users = {
 
   resetPassword: thunk(async (actions, { userId, temporaryPassword, currentPassword }) => {
     try {
-      const securityKeyAssertion = await securityKeyStepUp("admin-password-reset", {
-        current_password: currentPassword,
-        target_user_id: userId,
-        temporary_password: temporaryPassword,
-      });
       await apiClient.put(`/users/${userId}/password`, {
         temporary_password: temporaryPassword,
         current_password: currentPassword,
-        security_key_assertion: securityKeyAssertion,
       });
       await actions.get();
     } catch (err) {
@@ -79,13 +61,8 @@ const Users = {
 
   rotateServiceToken: thunk(async (_actions, { userId, currentPassword }) => {
     try {
-      const securityKeyAssertion = await securityKeyStepUp("service-token-rotate", {
-        current_password: currentPassword,
-        target_user_id: userId,
-      });
       const { data } = await apiClient.post(`/users/${userId}/service-token`, {
         current_password: currentPassword,
-        security_key_assertion: securityKeyAssertion,
       });
       return data.service_token;
     } catch (err) {
@@ -95,15 +72,9 @@ const Users = {
 
   updateServiceOperations: thunk(async (actions, { userId, operations, currentPassword }) => {
     try {
-      const securityKeyAssertion = await securityKeyStepUp("service-operations", {
-        current_password: currentPassword,
-        operations,
-        target_user_id: userId,
-      });
       await apiClient.put(`/users/${userId}/service-operations`, {
         operations,
         current_password: currentPassword,
-        security_key_assertion: securityKeyAssertion,
       });
       await actions.get();
     } catch (err) {

@@ -82,40 +82,6 @@ const ru = {
     newPassword: "Новый пароль",
     changePassword: "Сменить пароль",
     changePasswordTitle: "Смените пароль",
-    securityKey: "Аппаратный ключ",
-    securityKeyAdd: "Добавить аппаратный ключ",
-    securityKeyRetry: "Повторить загрузку",
-    securityKeyDefaultName: "Аппаратный ключ",
-    securityKeyDescription:
-      "Используйте ключ с PRF для входа и важных изменений. При включении код восстановления будет удалён.",
-    securityKeyPrfUnavailable: "Аппаратный ключ не поддерживает расширение PRF.",
-    securityKeyNoMatch: "Для этого адреса хранилища нет подходящего аппаратного ключа.",
-    securityKeyAddressMismatch: "Адрес аппаратного ключа не совпадает с адресом хранилища.",
-    securityKeyDisable: "Отключить аппаратный ключ",
-    securityKeyDisableDescription:
-      "Для отключения нужны текущий пароль и этот физический ключ. Все сессии будут завершены, а код восстановления не восстановится.",
-    securityKeyRemove: "Удалить ключ",
-    securityKeyRemoveConfirm:
-      "Удалить аппаратный ключ «{{name}}»? Для подтверждения нужны пароль и аппаратный ключ.",
-    securityKeyName: "Название ключа",
-    deviceUnlock: "Разблокировка устройством",
-    touchId: "Touch ID",
-    deviceUnlockAdd: "Добавить устройство",
-    deviceUnlockRemove: "Удалить устройство",
-    deviceUnlockRemoveConfirm:
-      "Удалить устройство «{{name}}»? После удаления потребуется войти снова.",
-    deviceUnlockName: "Название устройства",
-    deviceUnlockPasswordInterval: "Запрашивать пароль",
-    deviceUnlockPasswordIntervalOption: "Каждые {{days}} дней",
-    deviceUnlockPasswordIntervalHint: "Чтобы не забыть пароль.",
-    deviceUnlockPasswordRequired:
-      "Введите пароль. Для разблокировки устройством нужно недавнее подтверждение.",
-    deviceUnlockUnavailable:
-      "Для разблокировки устройством нужен Touch ID в приложении для macOS или встроенный аутентификатор с PRF по HTTPS либо localhost.",
-    securityKeyPin: "PIN аппаратного ключа",
-    securityKeyPinHint: "Введите PIN физического ключа, а не пароль Nedra.",
-    securityKeyPinInvalid: "PIN неверный. Попробуйте ещё раз.",
-    securityKeyTouch: "Коснитесь аппаратного ключа, чтобы продолжить.",
     recoveryTitle: "Код восстановления",
     recoveryDescription:
       "Сохраните код восстановления отдельно от хранилища, без доступа к интернету. С его помощью можно сменить пароль. Код больше не появится.",
