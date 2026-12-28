@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import re
 import secrets
@@ -7,10 +8,12 @@ from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from errors import SessionRequired, WrongScope
 from helpers import VaultKey
+
+DesktopHandoffState = Literal["pending", "approved", "denied", "expired", "unavailable"]
 
 TOKEN_BYTES = 32
 HANDLE_BYTES = 16
@@ -20,9 +23,9 @@ DEFAULT_MAX_SESSIONS = 32
 DEFAULT_MAX_EXTENSION_SESSIONS = 8
 HANDOFF_TTL_MS = 5 * 60 * 1000
 DESKTOP_HANDOFF_TTL_MS = 5 * 60 * 1000
+TICKET_TTL_MS = 60 * 1000
 
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{43}", re.ASCII)
-_HANDLE = re.compile(r"[A-Za-z0-9_-]{22}", re.ASCII)
 _ENDED = "Your session expired or was locked. Unlock the vault again."
 
 
@@ -43,6 +46,11 @@ def system_clock() -> Instant:
     return Instant(time.monotonic(), time.time())
 
 
+def pkce_challenge(verifier: str) -> str:
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+
+
 def _digest(token: str) -> bytes:
     return hashlib.sha256(token.encode("ascii")).digest()
 
@@ -55,9 +63,9 @@ class _Session:
     created: Instant
     last_used: Instant
     scope: Scope = Scope.FULL
-    handle: str = ""
     browser: str | None = None
     client: str | None = None
+    connection_id: str | None = None
     desktop_full_digest: bytes | None = field(default=None, repr=False)
 
 
@@ -78,25 +86,34 @@ class _ExtensionHandoff:
 class _DesktopHandoff:
     request_digest: bytes = field(repr=False)
     secret_digest: bytes = field(repr=False)
+    challenge: str = field(repr=False)
+    device_name: str
+    platform: str
+    device_id: str
+    code: str
     created: Instant
-    state: str = "pending"
+    state: DesktopHandoffState = "pending"
     user_id: int | None = None
-    session_token: str | None = field(default=None, repr=False)
-    session_handle: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DesktopApproval:
+    user_id: int
+    device_name: str
+    device_id: str
+
+
+@dataclass(slots=True)
+class _Ticket:
+    connection_id: str
+    user_id: int
+    created: Instant
 
 
 @dataclass(frozen=True, slots=True)
 class SessionInfo:
     idle_timeout_ms: int
     expires_in_ms: int
-
-
-@dataclass(frozen=True, slots=True)
-class ExtensionSessionInfo:
-    handle: str
-    browser: str
-    created: float
-    last_used: float
 
 
 class VaultSessions:
@@ -121,6 +138,7 @@ class VaultSessions:
         self._sessions: OrderedDict[bytes, _Session] = OrderedDict()
         self._handoffs: dict[bytes, _ExtensionHandoff] = {}
         self._desktop_handoffs: dict[bytes, _DesktopHandoff] = {}
+        self._tickets: dict[bytes, _Ticket] = {}
         self._lock = threading.Lock()
 
     @property
@@ -142,10 +160,11 @@ class VaultSessions:
         key: VaultKey,
         user_id: int = 0,
         credential_fingerprint: bytes | None = None,
+        connection_id: str | None = None,
     ) -> str:
-        return self._open(key, user_id, credential_fingerprint, Scope.FULL, None, None)[
-            0
-        ]
+        return self._open(
+            key, user_id, credential_fingerprint, Scope.FULL, None, None, connection_id
+        )
 
     def open_extension(
         self,
@@ -154,12 +173,12 @@ class VaultSessions:
         credential_fingerprint: bytes | None,
         browser: str,
         client: str | None,
-    ) -> tuple[str, str]:
+    ) -> str:
         return self._open(
             key, user_id, credential_fingerprint, Scope.EXTENSION, browser, client
         )
 
-    def open_desktop_extension(self, browser: str, client: str) -> tuple[str, str]:
+    def open_desktop_extension(self, browser: str, client: str) -> str:
         now = self._clock()
         with self._lock:
             self._drop_expired(now)
@@ -225,7 +244,7 @@ class VaultSessions:
 
     def redeem_extension_handoff(
         self, request: str, tab: str, redeem: str, browser: str, client: str
-    ) -> tuple[str, str] | None:
+    ) -> str | None:
         now = self._clock()
         request_digest = _digest(request)
         with self._lock:
@@ -270,27 +289,43 @@ class VaultSessions:
             ):
                 del self._handoffs[request_digest]
 
-    def start_desktop_handoff(self) -> tuple[str, str]:
+    def start_desktop_handoff(
+        self, device_name: str, platform: str, device_id: str, challenge: str
+    ) -> tuple[str, str, str]:
         now = self._clock()
         request = secrets.token_urlsafe(TOKEN_BYTES)
         secret = secrets.token_urlsafe(TOKEN_BYTES)
+        code = f"{secrets.randbelow(10_000):04d}"
         with self._lock:
             self._drop_expired(now)
             self._desktop_handoffs[_digest(request)] = _DesktopHandoff(
                 request_digest=_digest(request),
                 secret_digest=_digest(secret),
+                challenge=challenge,
+                device_name=device_name,
+                platform=platform,
+                device_id=device_id,
+                code=code,
                 created=now,
             )
-        return request, secret
+        return request, secret, code
+
+    def describe_desktop_handoff(self, request: str) -> tuple[str, str, str] | None:
+        now = self._clock()
+        with self._lock:
+            self._drop_expired(now)
+            handoff = self._desktop_handoffs.get(_digest(request))
+            if handoff is None or handoff.state != "pending":
+                return None
+            return handoff.device_name, handoff.platform, handoff.code
 
     def answer_desktop_handoff(
         self, request: str, allow: bool, user_id: int, web_token: str
-    ) -> str | None:
+    ) -> bool:
         now = self._clock()
-        request_digest = _digest(request)
         with self._lock:
             self._drop_expired(now)
-            handoff = self._desktop_handoffs.get(request_digest)
+            handoff = self._desktop_handoffs.get(_digest(request))
             source = self._sessions.get(_digest(web_token))
             if (
                 handoff is None
@@ -299,71 +334,94 @@ class VaultSessions:
                 or source.scope is not Scope.FULL
                 or source.user_id != user_id
             ):
-                return None
+                return False
             handoff.user_id = user_id
-            if not allow:
-                handoff.state = "denied"
-                return ""
-            token, handle = self._open_locked(
-                source.key,
-                source.user_id,
-                source.credential_fingerprint,
-                Scope.FULL,
-                "Nedra Desktop",
-                f"desktop:{request}",
-            )
-            handoff.state = "approved"
-            handoff.session_token = token
-            handoff.session_handle = handle
-            return handle
+            handoff.state = "approved" if allow else "denied"
+            return True
 
-    def poll_desktop_handoff(self, request: str, secret: str) -> dict[str, str]:
+    def poll_desktop_handoff(
+        self, request: str, secret: str, verifier: str
+    ) -> tuple[DesktopHandoffState, DesktopApproval | None]:
         now = self._clock()
         request_digest = _digest(request)
         with self._lock:
             self._drop_expired(now)
             handoff = self._desktop_handoffs.get(request_digest)
             if handoff is None:
-                return {"state": "expired"}
-            if not secrets.compare_digest(handoff.secret_digest, _digest(secret)):
-                return {"state": "unavailable"}
+                return "expired", None
+            if not (
+                secrets.compare_digest(handoff.secret_digest, _digest(secret))
+                and secrets.compare_digest(
+                    handoff.challenge.encode(), pkce_challenge(verifier).encode()
+                )
+            ):
+                return "unavailable", None
             if handoff.state != "approved":
-                return {"state": handoff.state}
-            token = handoff.session_token
-            handle = handoff.session_handle
-            if token is None or handle is None or _digest(token) not in self._sessions:
-                del self._desktop_handoffs[request_digest]
-                return {"state": "revoked"}
+                return handoff.state, None
             del self._desktop_handoffs[request_digest]
-            return {"state": "approved", "session_token": token, "id": handle}
+            assert handoff.user_id is not None
+            return "approved", DesktopApproval(
+                handoff.user_id, handoff.device_name, handoff.device_id
+            )
 
     def cancel_desktop_handoff(self, request: str, secret: str) -> None:
         request_digest = _digest(request)
         with self._lock:
             handoff = self._desktop_handoffs.get(request_digest)
-            if handoff is None or not secrets.compare_digest(
+            if handoff is not None and secrets.compare_digest(
                 handoff.secret_digest, _digest(secret)
             ):
-                return
-            del self._desktop_handoffs[request_digest]
-            if handoff.session_token is not None:
-                self._sessions.pop(_digest(handoff.session_token), None)
+                del self._desktop_handoffs[request_digest]
 
-    def revoke_desktop(self, handle: str, user_id: int) -> bool:
-        if not _HANDLE.fullmatch(handle):
-            return False
+    def issue_ticket(self, connection_id: str, user_id: int) -> str:
+        now = self._clock()
+        ticket = secrets.token_urlsafe(TOKEN_BYTES)
+        with self._lock:
+            self._drop_expired(now)
+            self._tickets[_digest(ticket)] = _Ticket(connection_id, user_id, now)
+        return ticket
+
+    def redeem_ticket(self, ticket: str, user_id: int) -> str | None:
+        now = self._clock()
+        digest = _digest(ticket)
+        with self._lock:
+            self._drop_expired(now)
+            pending = self._tickets.get(digest)
+            if pending is None or pending.user_id != user_id:
+                return None
+            del self._tickets[digest]
+            return pending.connection_id
+
+    def bind_connection(self, token: str, connection_id: str) -> None:
+        with self._lock:
+            self._sessions[_digest(token)].connection_id = connection_id
+
+    def connection_id(
+        self, token: str | None, *, scope: Scope = Scope.FULL
+    ) -> str | None:
+        now = self._clock()
+        with self._lock:
+            _, session = self._live(token, now, scope)
+            return session.connection_id
+
+    def live_connection_ids(self) -> frozenset[str]:
+        now = self._clock()
+        with self._lock:
+            self._drop_expired(now)
+            return frozenset(
+                session.connection_id
+                for session in self._sessions.values()
+                if session.connection_id is not None
+            )
+
+    def revoke_connection(self, connection_id: str) -> None:
         with self._lock:
             for digest, session in list(self._sessions.items()):
-                if (
-                    session.scope is Scope.FULL
-                    and session.user_id == user_id
-                    and session.client is not None
-                    and session.client.startswith("desktop:")
-                    and secrets.compare_digest(session.handle.encode(), handle.encode())
-                ):
+                if session.connection_id == connection_id:
                     del self._sessions[digest]
-                    return True
-        return False
+            for digest, ticket in list(self._tickets.items()):
+                if ticket.connection_id == connection_id:
+                    del self._tickets[digest]
 
     def _open(
         self,
@@ -373,12 +431,19 @@ class VaultSessions:
         scope: Scope,
         browser: str | None,
         client: str | None,
-    ) -> tuple[str, str]:
+        connection_id: str | None = None,
+    ) -> str:
         now = self._clock()
         with self._lock:
             self._drop_expired(now)
             return self._open_locked(
-                key, user_id, credential_fingerprint, scope, browser, client
+                key,
+                user_id,
+                credential_fingerprint,
+                scope,
+                browser,
+                client,
+                connection_id=connection_id,
             )
 
     def _open_locked(
@@ -390,9 +455,9 @@ class VaultSessions:
         browser: str | None,
         client: str | None,
         desktop_full_digest: bytes | None = None,
-    ) -> tuple[str, str]:
+        connection_id: str | None = None,
+    ) -> str:
         token = secrets.token_urlsafe(TOKEN_BYTES)
-        handle = secrets.token_urlsafe(HANDLE_BYTES)
         now = self._clock()
         if client is not None:
             for digest in [
@@ -420,12 +485,12 @@ class VaultSessions:
             created=now,
             last_used=now,
             scope=scope,
-            handle=handle,
             browser=browser,
             client=client,
             desktop_full_digest=desktop_full_digest,
+            connection_id=connection_id,
         )
-        return token, handle
+        return token
 
     def resolve(
         self, token: str | None, *, refresh: bool = True, scope: Scope = Scope.FULL
@@ -494,6 +559,7 @@ class VaultSessions:
             self._sessions.clear()
             self._handoffs.clear()
             self._desktop_handoffs.clear()
+            self._tickets.clear()
             return count
 
     def revoke_user(self, user_id: int) -> int:
@@ -511,6 +577,9 @@ class VaultSessions:
             for digest, handoff in list(self._desktop_handoffs.items()):
                 if handoff.user_id == user_id:
                     del self._desktop_handoffs[digest]
+            for digest, ticket in list(self._tickets.items()):
+                if ticket.user_id == user_id:
+                    del self._tickets[digest]
             return len(matching)
 
     def revoke_user_except(self, user_id: int, token: str) -> int:
@@ -524,35 +593,6 @@ class VaultSessions:
             for digest in matching:
                 del self._sessions[digest]
             return len(matching)
-
-    def extension_sessions(self, user_id: int) -> list[ExtensionSessionInfo]:
-        now = self._clock()
-        with self._lock:
-            self._drop_expired(now)
-            return [
-                ExtensionSessionInfo(
-                    handle=session.handle,
-                    browser=session.browser or "Browser",
-                    created=session.created.wall,
-                    last_used=session.last_used.wall,
-                )
-                for session in reversed(self._sessions.values())
-                if session.scope is Scope.EXTENSION and session.user_id == user_id
-            ]
-
-    def revoke_extension(self, handle: str, user_id: int) -> bool:
-        if not _HANDLE.fullmatch(handle):
-            return False
-        with self._lock:
-            for digest, session in self._sessions.items():
-                if (
-                    session.scope is Scope.EXTENSION
-                    and session.user_id == user_id
-                    and secrets.compare_digest(session.handle.encode(), handle.encode())
-                ):
-                    del self._sessions[digest]
-                    return True
-        return False
 
     def revoke_extensions(self, client: str | None = None) -> int:
         with self._lock:
@@ -634,7 +674,8 @@ class VaultSessions:
                 del self._handoffs[digest]
         for digest, handoff in list(self._desktop_handoffs.items()):
             if now.ms_since(handoff.created) >= DESKTOP_HANDOFF_TTL_MS:
-                if handoff.session_token is not None:
-                    self._sessions.pop(_digest(handoff.session_token), None)
                 del self._desktop_handoffs[digest]
+        for digest, ticket in list(self._tickets.items()):
+            if now.ms_since(ticket.created) >= TICKET_TTL_MS:
+                del self._tickets[digest]
         return len(expired)

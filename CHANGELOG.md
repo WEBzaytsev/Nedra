@@ -10,6 +10,13 @@ This file records public Nedra releases.
 - Removed the `WEBAUTHN_RP_IDS` and `NEDRA_SECURITY_KEY_RP_ID` settings and the native security-key and biometric dependencies.
 - Moved the database from schema 10 to schema 11, which drops the stored key and device-unlock data. There is no compatibility path: clients and servers older than 6.0.0 are not supported, and a schema 11 vault cannot be opened by 5.x.
 
+### Persistent client connections
+
+- Desktop and browser-extension connections are now stored on the server (schema 11 table `client_connections`) and listed on the new **Connections** screen, with rename, revoke and revoke-all-others. Revoking ends the connection's open sessions at once; for a browser extension it also blocks new unlocks from that browser.
+- Desktop connects to a server once by instance link and approval. Later launches reconnect without the link or the Connect button and open the sign-in form for username and master password. The grant is kept in the operating system's credential store; without one, Desktop asks for approval on every launch. **Forget this server** revokes the connection and removes the stored grant.
+- Desktop approval no longer copies an open web session, so Desktop now asks for the master password. Older Desktop builds are refused by a 6.0.0 server.
+- Removed the old extension session list endpoints, the Desktop revoke on the approval page and the Desktop approval that opened a session. Connections made before 6.0.0 were in memory only: each browser unlocks once and each Desktop connects once.
+
 ## [5.0.8] - 2026-11-30
 
 - Kept frequent vault row actions stable from the first frame instead of adding them after layout measurement.

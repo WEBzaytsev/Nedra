@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request
@@ -6,6 +5,7 @@ from fastapi import APIRouter, Request
 from api.endpoints.deps import (
     AuthContextDep,
     AuthCRUDDep,
+    ConnectionsCRUDDep,
     ExtensionContextDep,
     ExtensionCredentialDep,
     ExtensionCRUDDep,
@@ -24,7 +24,6 @@ from schemas import (
     ExtensionLogins,
     ExtensionMatchRequest,
     ExtensionSearchRequest,
-    ExtensionSessionInfo,
     ExtensionTotp,
     ExtensionUnlockPayload,
     VaultLock,
@@ -118,17 +117,19 @@ async def approve_handoff(
 )
 @limiter.limit(rate("10/hour"))
 async def redeem_handoff(
-    request: Request, body: ExtensionHandoffRedeem, vault_sessions: VaultSessionsDep
+    request: Request,
+    body: ExtensionHandoffRedeem,
+    vault_sessions: VaultSessionsDep,
+    connections: ConnectionsCRUDDep,
 ) -> ExtensionHandoffSession:
-    session = vault_sessions.redeem_extension_handoff(
+    token = vault_sessions.redeem_extension_handoff(
         body.request, body.tab, body.redeem, body.browser, body.client
     )
-    if session is None:
+    if token is None:
         raise Forbidden("Extension handoff is unavailable.")
-    token, handle = session
+    await connections.attach_extension(token, body.browser, body.client)
     return ExtensionHandoffSession(
         session_token=token,
-        id=handle,
         idle_timeout_ms=vault_sessions.idle_timeout_ms,
     )
 
@@ -139,34 +140,6 @@ async def cancel_handoff(
 ) -> dict[str, bool]:
     vault_sessions.cancel_extension_handoff(body.request, body.tab, body.client)
     return {"ok": True}
-
-
-@router.get(
-    "/sessions", name="extension:sessions", response_model=list[ExtensionSessionInfo]
-)
-async def list_sessions(
-    context: AuthContextDep, vault_sessions: VaultSessionsDep
-) -> list[ExtensionSessionInfo]:
-    return [
-        ExtensionSessionInfo(
-            id=session.handle,
-            browser=session.browser,
-            created=datetime.fromtimestamp(session.created, UTC),
-            last_used=datetime.fromtimestamp(session.last_used, UTC),
-        )
-        for session in vault_sessions.extension_sessions(context.user.id)
-    ]
-
-
-@router.delete(
-    "/sessions/{session_id}", name="extension:disconnect", response_model=VaultLock
-)
-async def disconnect(
-    session_id: str, context: AuthContextDep, vault_sessions: VaultSessionsDep
-) -> VaultLock:
-    if not vault_sessions.revoke_extension(session_id, context.user.id):
-        return VaultLock(locked=True)
-    return VaultLock(locked=True)
 
 
 @router.post("/matches", name="extension:matches", response_model=ExtensionLogins)

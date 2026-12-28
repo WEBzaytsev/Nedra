@@ -20,6 +20,7 @@ from validators import (
     require_unicode_text,
     validate_master_password_strength,
 )
+from vault_sessions import DesktopHandoffState
 
 _MAX_TAGS = 20
 _MAX_TAG_LENGTH = 40
@@ -123,6 +124,14 @@ class AuthPayload(BaseModel):
     def _unicode_password(cls, value: str) -> str:
         require_unicode_text(value)
         return value
+
+
+class LoginPayload(AuthPayload):
+    ticket: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")] | None = (
+        None
+    )
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class AuthBootstrapPayload(AuthPayload):
@@ -463,21 +472,13 @@ _ExtensionOrigin = Annotated[str, StringConstraints(min_length=1, max_length=204
 
 class ExtensionUnlockPayload(AuthPayload):
     browser: ExtensionBrowser = "Browser"
-    client: _ExtensionClient | None = None
-
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-
-
-class ExtensionSessionRequest(BaseModel):
-    browser: ExtensionBrowser
-    client: _ExtensionClient | None = None
+    client: _ExtensionClient
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
 class ExtensionSessionCreated(BaseModel):
     session_token: str
-    id: str
     idle_timeout_ms: int
 
 
@@ -511,47 +512,93 @@ class ExtensionHandoffApproved(BaseModel):
 
 class ExtensionHandoffSession(BaseModel):
     session_token: str
-    id: str
     idle_timeout_ms: int
 
 
-class ExtensionSessionInfo(BaseModel):
-    id: str
-    browser: str
-    created: datetime
-    last_used: datetime
+_Secret = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+ConnectionKind = Literal["desktop", "extension"]
+ConnectionName = Annotated[
+    str, StringConstraints(min_length=1, max_length=64, strip_whitespace=True)
+]
 
 
-class DesktopConnectionStart(BaseModel):
-    request: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
-    secret: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
-    verification_url: str
-    expires_in_ms: int
-
-
-class DesktopConnectionPoll(BaseModel):
-    request: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
-    secret: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+class DesktopConnectionRequest(BaseModel):
+    device_name: ConnectionName
+    platform: ConnectionName
+    device_id: _ExtensionClient
+    challenge: _Secret
 
     model_config = ConfigDict(extra="forbid")
 
 
+class DesktopConnectionStart(BaseModel):
+    request: _Secret
+    secret: _Secret
+    code: str
+    verification_url: str
+    expires_in_ms: int
+
+
+class DesktopConnectionDescription(BaseModel):
+    device_name: str
+    platform: str
+    code: str
+
+
+class DesktopConnectionCancel(BaseModel):
+    request: _Secret
+    secret: _Secret
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class DesktopConnectionPoll(DesktopConnectionCancel):
+    verifier: _Secret
+
+
 class DesktopConnectionAnswer(BaseModel):
-    request: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+    request: _Secret
     allow: bool
 
     model_config = ConfigDict(extra="forbid")
 
 
 class DesktopConnectionStatus(BaseModel):
-    state: Literal["pending", "approved", "denied", "expired", "revoked", "unavailable"]
-    session_token: str | None = None
-    id: str | None = None
+    state: DesktopHandoffState
+    connection_id: str | None = None
+    grant: str | None = None
 
 
 class DesktopConnectionApproved(BaseModel):
     state: Literal["approved", "denied"]
-    id: str | None = None
+
+
+class DesktopTicketRequest(BaseModel):
+    connection_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{22}$")]
+    grant: _Secret
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class DesktopTicket(BaseModel):
+    ticket: str
+    grant: str
+
+
+class ConnectionRename(BaseModel):
+    name: ConnectionName
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ConnectionInfo(BaseModel):
+    id: str
+    kind: ConnectionKind
+    name: str
+    created: datetime
+    last_used: datetime
+    state: Literal["active", "password_needed", "revoked"]
+    current: bool
 
 
 class ExtensionMatchRequest(BaseModel):

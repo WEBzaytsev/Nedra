@@ -59,7 +59,7 @@ Rollback means stopping Nedra 5 and restoring the old exact runtime together wit
 
 ## Nedra 6 boundary and one-time conversion
 
-Nedra 6 removes hardware security keys and device unlock. Accounts unlock with the master password only, and SQLite schema `11` no longer has the tables `user_security_keys`, `user_device_unlock_policies`, `user_device_unlocks` and `user_native_device_unlocks`. The runtime refuses a schema-10 vault without modifying it and contains no migration code. Wrapped account keys of password-only accounts do not change, so vault format `3` stays.
+Nedra 6 removes hardware security keys and device unlock. Accounts unlock with the master password only, and SQLite schema `11` no longer has the tables `user_security_keys`, `user_device_unlock_policies`, `user_device_unlocks` and `user_native_device_unlocks`, and adds the table `client_connections`. Desktop and browser-extension connections are rows of `client_connections`, so they survive a server restart: Desktop reconnects without the instance link and users sign in with username and master password. Sessions stay memory-only and are gone after a restart. Connections that existed before 6.0.0 were memory-only and are not carried over: each browser extension unlocks once and appears on **Connections**; each Desktop connects once by instance link and approval. Nedra 6 clients and servers must be updated together: an older Desktop is refused. `nedra-admin snapshot` and `restore` keep the rows; `.nedrabackup` export and import do not include them. The runtime refuses a schema-10 vault without modifying it and contains no migration code. Wrapped account keys of password-only accounts do not change, so vault format `3` stays.
 
 Convert a Nedra 5 vault once, offline. The converter refuses a vault in which any of the four tables has a row, because an enrolled factor cannot be rewrapped offline. In that case nothing is written; remove the factor in Nedra 5 first.
 
@@ -99,6 +99,31 @@ Convert a Nedra 5 vault once, offline. The converter refuses a vault in which an
    db.execute("BEGIN IMMEDIATE")
    for table in tables:
        db.execute(f"DROP TABLE {table}")
+   db.execute(
+       """
+       CREATE TABLE client_connections (
+           id VARCHAR(22) NOT NULL,
+           user_id INTEGER NOT NULL,
+           kind VARCHAR(16) NOT NULL,
+           name VARCHAR(64) NOT NULL,
+           client_key VARCHAR(43) NOT NULL,
+           grant_digest BLOB,
+           grant_prev_digest BLOB,
+           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+           last_used_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+           grant_expires_at TIMESTAMP,
+           revoked_at TIMESTAMP,
+           PRIMARY KEY (id),
+           CONSTRAINT ck_connections_kind CHECK (kind IN ('desktop', 'extension')),
+           CONSTRAINT ck_connections_name CHECK (length(name) BETWEEN 1 AND 64),
+           CONSTRAINT uq_connections_client UNIQUE (user_id, kind, client_key),
+           FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+       )
+       """
+   )
+   db.execute(
+       "CREATE INDEX ix_client_connections_user_id ON client_connections (user_id)"
+   )
    db.execute("PRAGMA user_version=11")
    db.execute("COMMIT")
    db.close()

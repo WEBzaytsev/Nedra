@@ -309,26 +309,28 @@ def _print_details(item: dict) -> None:
     _out.print()
 
 
-@browser_app.command("list", help="List browser-extension sessions for your account.")
+@browser_app.command("list", help="List browser-extension connections.")
 def browser_list() -> None:
     with _vault() as vault:
-        resp = vault.send("GET", "/extension/sessions")
+        resp = vault.send("GET", "/connections")
     _check(resp)
-    sessions = resp.json()
-    if not sessions:
-        _out.print("[dim]No browser extension sessions.[/dim]")
+    connections = [item for item in resp.json() if item["kind"] == "extension"]
+    if not connections:
+        _out.print("[dim]No browser extension connections.[/dim]")
         return
     table = Table(show_header=True, header_style="bold", box=None, padding=(0, 2, 0, 0))
     table.add_column("ID", style="cyan")
     table.add_column("Browser")
+    table.add_column("State")
     table.add_column("Connected")
     table.add_column("Last used")
-    for session in sessions:
+    for item in connections:
         table.add_row(
-            escape(session["id"]),
-            escape(session["browser"]),
-            escape(session["created"]),
-            escape(session["last_used"]),
+            escape(item["id"]),
+            escape(item["name"]),
+            escape(item["state"]),
+            escape(item["created"]),
+            escape(item["last_used"]),
         )
     _out.print(table)
 
@@ -336,20 +338,22 @@ def browser_list() -> None:
 @browser_app.command(
     "disconnect",
     context_settings={"ignore_unknown_options": True},
-    help="End one browser-extension session by its ID.",
+    help="Revoke one browser-extension connection by its ID.",
 )
 def browser_disconnect(
-    session_id: Annotated[str, typer.Argument(help="Session ID from 'browser list'.")],
+    connection_id: Annotated[
+        str, typer.Argument(help="Connection ID from 'browser list'.")
+    ],
     yes: Annotated[
         bool, typer.Option("--yes", "-y", help="Do not ask to confirm.")
     ] = False,
 ) -> None:
     if not yes:
-        typer.confirm("Disconnect this browser extension session?", abort=True)
+        typer.confirm("Revoke this browser extension connection?", abort=True)
     with _vault() as vault:
-        resp = vault.send("DELETE", f"/extension/sessions/{quote(session_id, safe='')}")
+        resp = vault.send("DELETE", f"/connections/{quote(connection_id, safe='')}")
     _check(resp)
-    _ok("Browser extension session disconnected.")
+    _ok("Browser extension connection revoked.")
 
 
 @pw_app.command("list", help="List every entry in the vault.")

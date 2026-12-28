@@ -12,11 +12,11 @@ from api.endpoints.deps import (
 from api.rate_limit import limiter, rate
 from schemas import (
     AuthBootstrapPayload,
-    AuthPayload,
     AuthResponse,
     AuthStatus,
     AuthUser,
     EntryDraftKey,
+    LoginPayload,
     PasswordChangePayload,
     RecoverPasswordPayload,
     RecoveryAuthResponse,
@@ -46,10 +46,10 @@ async def bootstrap(
 @limiter.limit(rate("30/hour"))
 async def login(
     request: Request,
-    body: AuthPayload,
+    body: LoginPayload,
     crud: AuthCRUDDep,
 ) -> AuthResponse:
-    return await crud.login(body.username, body.password)
+    return await crud.login(body.username, body.password, body.ticket)
 
 
 @router.post("/recover", response_model=RecoveryAuthResponse)

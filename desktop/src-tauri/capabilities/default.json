@@ -31,6 +31,7 @@
     "allow-server-choice",
     "allow-server-connect",
     "allow-server-local",
-    "allow-server-disconnect"
+    "allow-server-disconnect",
+    "allow-server-forget"
   ]
 }

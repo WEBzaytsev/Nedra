@@ -1,7 +1,15 @@
 export const SERVER_SELECTION = "nedraServerSelection";
 
-export const serverFailure = (reason) =>
-  String(reason).includes("WebView2") ? "webviewUnavailable" : "serverFailed";
+// The desktop shell reports these tokens in its error text.
+export const serverFailure = (reason) => {
+  const text = String(reason);
+  if (text.includes("WebView2")) return "webviewUnavailable";
+  if (text.includes("address_changed")) return "addressChanged";
+  if (text.includes("revoked")) return "revoked";
+  if (text.includes("was denied")) return "denied";
+  if (text.includes("request expired")) return "expired";
+  return "serverFailed";
+};
 
 export const validServerAddress = (value) => {
   if (

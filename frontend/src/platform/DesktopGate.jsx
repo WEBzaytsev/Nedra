@@ -10,6 +10,7 @@ import { listenForMenuActions } from "./menu";
 import BrandMark from "../components/BrandMark";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import LoadingScreen from "../components/LoadingScreen";
+import ConfirmDialog from "../components/ConfirmDialog";
 import ThemeToggle from "../components/ThemeToggle";
 import { clearSession, isAuth } from "../utils";
 import {
@@ -29,6 +30,10 @@ export default function DesktopGate({ children }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [invalid, setInvalid] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [forgetting, setForgetting] = useState(false);
+  const [matchCode, setMatchCode] = useState("");
+  const [remembered, setRemembered] = useState(true);
   const headingRef = useRef(null);
   const addressRef = useRef(null);
   const screenRef = useRef("loading");
@@ -52,6 +57,14 @@ export default function DesktopGate({ children }) {
     setBusy("");
   }, []);
 
+  // A revoked connection is wiped by the shell: show link entry, not an error.
+  const showFailure = useCallback((failure) => {
+    const revoked = failure === "revoked";
+    if (revoked) setSaved(false);
+    setServerState(revoked ? "idle" : "failed");
+    setError(revoked ? "" : failure);
+  }, []);
+
   const connect = useCallback(
     async (value) => {
       if (operation.current.busy) return;
@@ -64,6 +77,7 @@ export default function DesktopGate({ children }) {
       originRef.current = new URL(value.trim()).origin;
       setInvalid(false);
       setServerState("opening");
+      setRemembered(true);
       show("server");
       clearSession();
       clearClipboard();
@@ -72,17 +86,15 @@ export default function DesktopGate({ children }) {
         if (!current(id)) return;
         sessionStorage.removeItem(SERVER_SELECTION);
         setAddress(next.origin);
+        setSaved(true);
         setServerState("open");
       } catch (reason) {
-        if (current(id)) {
-          setServerState("failed");
-          setError(serverFailure(reason));
-        }
+        if (current(id)) showFailure(serverFailure(reason));
       } finally {
         if (current(id)) finish();
       }
     },
-    [current, finish, show, start]
+    [current, finish, show, showFailure, start]
   );
 
   const disconnect = useCallback(
@@ -105,6 +117,29 @@ export default function DesktopGate({ children }) {
     },
     [current, finish, show, start]
   );
+
+  const forget = async () => {
+    if (operation.current.busy) return;
+    const id = start("forget");
+    try {
+      await invoke("server_forget");
+      if (!current(id)) return;
+      clearSession();
+      clearClipboard();
+      originRef.current = "";
+      setAddress("");
+      setSaved(false);
+      setRemembered(true);
+      setServerState("idle");
+    } catch {
+      if (current(id)) setError("forgetFailed");
+    } finally {
+      if (current(id)) {
+        setForgetting(false);
+        finish();
+      }
+    }
+  };
 
   const useLocal = async () => {
     if (operation.current.busy) return;
@@ -152,12 +187,15 @@ export default function DesktopGate({ children }) {
       if (!["opening", "open", "failed", "closed"].includes(payload.state)) return;
       if (operation.current.busy === "disconnect" && payload.state !== "closed") return;
       setServerState(payload.state);
+      setMatchCode(payload.state === "opening" ? (payload.code ?? "") : "");
+      if (payload.state === "open") setRemembered(payload.remembered !== false);
       if (payload.state === "closed" || payload.state === "failed") {
         if (operation.current.busy === "connect") {
           operation.current.id += 1;
           finish();
         }
-        setError(payload.state === "failed" ? serverFailure(payload.error) : "");
+        if (payload.state === "failed") showFailure(serverFailure(payload.error));
+        else setError("");
       }
     };
     const initialize = async () => {
@@ -181,18 +219,19 @@ export default function DesktopGate({ children }) {
           .catch(() => {
             if (!disposed) setStatus({ state: "failed" });
           });
-        const saved = await invoke("server_choice");
+        const choice = await invoke("server_choice");
         if (disposed) return;
         const selecting = sessionStorage.getItem(SERVER_SELECTION) !== null;
-        setAddress(saved.origin ?? "");
-        originRef.current = saved.origin ? new URL(saved.origin).origin : "";
-        const initial = initialDesktopMode(saved, selecting);
+        setAddress(choice.origin ?? "");
+        setSaved(Boolean(choice.origin));
+        originRef.current = choice.origin ? new URL(choice.origin).origin : "";
+        const initial = initialDesktopMode(choice, selecting);
         if (!initial.autoConnect) {
-          setServerState(saved.origin ? "closed" : "idle");
+          setServerState(choice.origin ? "closed" : "idle");
           show(initial.screen);
         } else {
           show(initial.screen);
-          connect(saved.origin);
+          connect(choice.origin);
         }
       } catch {
         if (!disposed) {
@@ -244,7 +283,7 @@ export default function DesktopGate({ children }) {
       document.removeEventListener("click", click, true);
       document.removeEventListener("keydown", keydown);
     };
-  }, [connect, current, disconnect, finish, show, start]);
+  }, [connect, current, disconnect, finish, show, showFailure, start]);
 
   useEffect(() => {
     if (screen === "server" && ["idle", "closed"].includes(serverState))
@@ -297,6 +336,11 @@ export default function DesktopGate({ children }) {
         {error && (
           <Box role="alert">
             <Alert theme="danger" message={t(`desktopGate.${error}`)} />
+          </Box>
+        )}
+        {screen === "server" && !remembered && serverState !== "failed" && (
+          <Box role="status">
+            <Alert theme="info" message={t("desktopGate.notRemembered")} />
           </Box>
         )}
         {screen === "choose" && (
@@ -392,6 +436,12 @@ export default function DesktopGate({ children }) {
                   </Text>
                 </Flex>
 
+                {serverState === "opening" && matchCode && (
+                  <Flex direction="column" gap="spacing-1" role="status">
+                    <Text color="secondary">{t("desktopGate.matchCode")}</Text>
+                    <Text variant="display-2">{matchCode}</Text>
+                  </Flex>
+                )}
                 <Button
                   type="submit"
                   view="action"
@@ -414,6 +464,17 @@ export default function DesktopGate({ children }) {
             >
               {t(remoteOpen ? "desktopGate.changeVault" : "desktopGate.back")}
             </Button>
+            {saved && (
+              <Button
+                type="button"
+                size="xl"
+                view="outlined-danger"
+                disabled={Boolean(busy)}
+                onClick={() => setForgetting(true)}
+              >
+                {t("desktopGate.forget")}
+              </Button>
+            )}
           </>
         )}
         {screen === "startupError" && (
@@ -455,6 +516,17 @@ export default function DesktopGate({ children }) {
           </>
         )}
       </Flex>
+      <ConfirmDialog
+        confirmColor="error"
+        confirmText={t("desktopGate.forget")}
+        onClose={() => setForgetting(false)}
+        onConfirm={forget}
+        open={forgetting}
+        pending={busy === "forget"}
+        title={t("desktopGate.forgetTitle")}
+      >
+        {t("desktopGate.forgetMessage", { address })}
+      </ConfirmDialog>
     </Container>
   );
 }

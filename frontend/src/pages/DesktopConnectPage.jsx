@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Alert, Box, Button, Card, Container, Flex, Text } from "@gravity-ui/uikit";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Box, Button, Card, Container, DefinitionList, Flex, Text } from "@gravity-ui/uikit";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -13,28 +13,28 @@ export default function DesktopConnectPage() {
   const [params] = useSearchParams();
   const request = params.get("request") ?? "";
   const valid = REQUEST.test(request);
-  const [state, setState] = useState(valid ? "ready" : "unavailable");
-  const [connectionId, setConnectionId] = useState("");
+  const [state, setState] = useState(valid ? "loading" : "unavailable");
+  const [device, setDevice] = useState(null);
   const started = useRef(false);
+
+  useEffect(() => {
+    if (!valid) return;
+    apiClient
+      .get(`/desktop/connections/${request}`)
+      .then(({ data }) => {
+        setDevice(data);
+        setState("ready");
+      })
+      .catch(() => setState("unavailable"));
+  }, [request, valid]);
 
   const answer = async (allow) => {
     if (started.current || !valid) return;
     started.current = true;
     setState("working");
     try {
-      const { data } = await apiClient.post("/desktop/connections/answer", { request, allow });
-      setConnectionId(data.id ?? "");
+      await apiClient.post("/desktop/connections/answer", { request, allow });
       setState(allow ? "approved" : "denied");
-    } catch {
-      setState("unavailable");
-    }
-  };
-
-  const revoke = async () => {
-    if (!connectionId) return;
-    try {
-      await apiClient.delete(`/desktop/connections/${connectionId}`);
-      setState("revoked");
     } catch {
       setState("unavailable");
     }
@@ -57,7 +57,22 @@ export default function DesktopConnectPage() {
           )}
           {state === "approved" && <Alert theme="success" message={t("desktopConnect.approved")} />}
           {state === "denied" && <Alert theme="info" message={t("desktopConnect.denied")} />}
-          {state === "revoked" && <Alert theme="info" message={t("desktopConnect.revoked")} />}
+          {state === "loading" && <Text role="status">{t("common.labels.loading")}</Text>}
+          {device && ["ready", "working"].includes(state) && (
+            <DefinitionList direction="vertical">
+              <DefinitionList.Item name={t("desktopConnect.device")}>
+                {device.device_name}
+              </DefinitionList.Item>
+              <DefinitionList.Item name={t("desktopConnect.platform")}>
+                {device.platform}
+              </DefinitionList.Item>
+              <DefinitionList.Item name={t("desktopConnect.code")}>
+                <Text variant="display-1" as="span" aria-label={device.code.split("").join(" ")}>
+                  {device.code}
+                </Text>
+              </DefinitionList.Item>
+            </DefinitionList>
+          )}
           {state === "ready" && (
             <Flex direction="column" gap="spacing-3">
               <Button view="action" size="xl" onClick={() => answer(true)}>
@@ -69,11 +84,6 @@ export default function DesktopConnectPage() {
             </Flex>
           )}
           {state === "working" && <Text role="status">{t("desktopConnect.working")}</Text>}
-          {state === "approved" && connectionId && (
-            <Button size="xl" onClick={revoke}>
-              {t("desktopConnect.revoke")}
-            </Button>
-          )}
         </Flex>
       </Card>
     </Container>

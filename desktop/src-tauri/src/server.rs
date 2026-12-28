@@ -1,4 +1,6 @@
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::{
     fs,
     path::PathBuf,
@@ -17,7 +19,6 @@ pub struct ServerRuntime {
     opening: AtomicBool,
     exiting: AtomicBool,
     finalize: Mutex<()>,
-    session: Mutex<Option<(Url, String)>>,
 }
 
 impl ServerRuntime {
@@ -52,16 +53,6 @@ impl ServerRuntime {
     fn is_exiting(&self) -> bool {
         self.exiting.load(Ordering::SeqCst)
     }
-
-    fn revoke_open_session(&self) {
-        if let Ok(mut session) = self.session.lock() {
-            if let Some((target, token)) = session.take() {
-                if let Ok(client) = client() {
-                    schedule_revoke(client, &target, token);
-                }
-            }
-        }
-    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -70,6 +61,8 @@ pub struct ServerChoice {
     pub origin: Option<String>,
     #[serde(default)]
     pub selected: bool,
+    #[serde(default)]
+    pub device_id: Option<String>,
 }
 
 #[derive(Clone, Serialize)]
@@ -80,12 +73,19 @@ struct ServerStatus {
     origin: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
+    // Match code shown while the browser approval is pending.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    code: Option<String>,
+    // False when no credential store kept the grant: the next launch asks for approval again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    remembered: Option<bool>,
 }
 
 #[derive(Deserialize)]
 struct ConnectionStart {
     request: String,
     secret: String,
+    code: String,
     verification_url: String,
     expires_in_ms: u64,
 }
@@ -93,14 +93,43 @@ struct ConnectionStart {
 #[derive(Deserialize)]
 struct ConnectionPoll {
     state: String,
-    session_token: Option<String>,
+    connection_id: Option<String>,
+    grant: Option<String>,
 }
+
+#[derive(Deserialize)]
+struct TicketResponse {
+    ticket: String,
+    grant: String,
+}
+
+// The grant lives in the OS credential store as `connection_id:grant`.
+struct Grant {
+    connection_id: String,
+    secret: String,
+}
+
+const KEYRING_SERVICE: &str = "nedra-desktop";
+const REVOKED: &str = "Desktop access was revoked";
+// Locks the server window's vault session before the window goes away.
+const LOCK_SERVER_SESSION: &str = "fetch('/api/master_password/lock',{method:'POST',keepalive:true,headers:{'x-nedra-session':sessionStorage.getItem('nedraSession')??''}}).catch(()=>{})";
 
 fn emit_status(
     app: &tauri::AppHandle,
     state: &'static str,
     origin: Option<&Url>,
     error: Option<&str>,
+) {
+    emit(app, state, origin, error, None, None);
+}
+
+fn emit(
+    app: &tauri::AppHandle,
+    state: &'static str,
+    origin: Option<&Url>,
+    error: Option<&str>,
+    code: Option<&str>,
+    remembered: Option<bool>,
 ) {
     let _ = app.emit_to(
         "main",
@@ -109,6 +138,8 @@ fn emit_status(
             state,
             origin: origin.map(ToString::to_string),
             error: error.map(ToOwned::to_owned),
+            code: code.map(ToOwned::to_owned),
+            remembered,
         },
     );
 }
@@ -159,6 +190,7 @@ fn load(app: &tauri::AppHandle) -> Result<ServerChoice, String> {
             return Ok(ServerChoice {
                 origin: None,
                 selected: false,
+                device_id: None,
             });
         }
         Err(_) => return Err("Could not read the server choice".into()),
@@ -206,23 +238,30 @@ fn allowed_navigation(expected: &Origin, url: &Url) -> bool {
     url.origin() == *expected && url.username().is_empty() && url.password().is_none()
 }
 
-fn connected_choice(target: &Url) -> ServerChoice {
+fn connected_choice(target: &Url, device_id: String) -> ServerChoice {
     ServerChoice {
         origin: Some(target.to_string()),
         selected: true,
+        device_id: Some(device_id),
     }
 }
 
-fn closed_choice(mut choice: ServerChoice) -> ServerChoice {
-    choice.selected = false;
-    choice
-}
-
-fn local_choice() -> ServerChoice {
+fn local_choice(device_id: Option<String>) -> ServerChoice {
     ServerChoice {
         origin: None,
         selected: true,
+        device_id,
     }
+}
+
+fn random_secret() -> String {
+    let mut bytes = uuid::Uuid::new_v4().as_bytes().to_vec();
+    bytes.extend_from_slice(uuid::Uuid::new_v4().as_bytes());
+    URL_SAFE_NO_PAD.encode(bytes)
+}
+
+fn challenge(verifier: &str) -> String {
+    URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
 }
 
 #[cfg(any(windows, test))]
@@ -263,13 +302,84 @@ fn client() -> Result<reqwest::Client, String> {
         .map_err(|_| "Could not initialize the server connection".into())
 }
 
-async fn start_connection(target: &Url) -> Result<(reqwest::Client, ConnectionStart), String> {
-    let client = client()?;
+fn device_name() -> String {
+    let host = ["COMPUTERNAME", "HOSTNAME"]
+        .iter()
+        .find_map(|key| std::env::var(key).ok())
+        .map(|value| value.trim().chars().take(64).collect::<String>())
+        .filter(|value| !value.is_empty());
+    host.unwrap_or_else(|| "Nedra Desktop".into())
+}
+
+fn token(value: String) -> Result<String, String> {
+    if value.len() == 43
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+    {
+        Ok(value)
+    } else {
+        Err("The server returned an invalid Desktop connection".into())
+    }
+}
+
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    tauri::async_runtime::spawn_blocking(work).await.ok()
+}
+
+async fn stored_grant(target: &Url) -> Option<Grant> {
+    let account = target.to_string();
+    let value = blocking(move || {
+        keyring::Entry::new(KEYRING_SERVICE, &account)
+            .and_then(|entry| entry.get_password())
+            .ok()
+    })
+    .await??;
+    let (connection_id, secret) = value.split_once(':')?;
+    Some(Grant {
+        connection_id: connection_id.into(),
+        secret: secret.into(),
+    })
+}
+
+// Returns false when the platform has no credential store; the grant is then not kept.
+async fn store_grant(target: &Url, grant: &Grant) -> bool {
+    let account = target.to_string();
+    let value = format!("{}:{}", grant.connection_id, grant.secret);
+    blocking(move || {
+        keyring::Entry::new(KEYRING_SERVICE, &account)
+            .and_then(|entry| entry.set_password(&value))
+            .is_ok()
+    })
+    .await
+    .unwrap_or(false)
+}
+
+async fn wipe_grant(target: &Url) {
+    let account = target.to_string();
+    let _ = blocking(move || {
+        keyring::Entry::new(KEYRING_SERVICE, &account).and_then(|entry| entry.delete_credential())
+    })
+    .await;
+}
+
+async fn start_connection(
+    client: &reqwest::Client,
+    target: &Url,
+    device_id: &str,
+    challenge: &str,
+) -> Result<ConnectionStart, String> {
     let endpoint = target
         .join("api/desktop/connections")
         .map_err(|_| "Could not initialize the server connection")?;
     let response = client
         .post(endpoint)
+        .json(&serde_json::json!({
+            "device_name": device_name(),
+            "platform": std::env::consts::OS,
+            "device_id": device_id,
+            "challenge": challenge,
+        }))
         .send()
         .await
         .map_err(|_| "The server is unreachable or its certificate is invalid")?;
@@ -293,13 +403,10 @@ async fn start_connection(target: &Url) -> Result<(reqwest::Client, ConnectionSt
     {
         return Err("The server returned an invalid approval address".into());
     }
-    Ok((
-        client,
-        ConnectionStart {
-            verification_url: verification.to_string(),
-            ..start
-        },
-    ))
+    Ok(ConnectionStart {
+        verification_url: verification.to_string(),
+        ..start
+    })
 }
 
 async fn cancel_approval(client: &reqwest::Client, target: &Url, start: &ConnectionStart) {
@@ -312,34 +419,21 @@ async fn cancel_approval(client: &reqwest::Client, target: &Url, start: &Connect
     }
 }
 
-async fn revoke_session(client: &reqwest::Client, target: &Url, token: &str) {
-    if let Ok(endpoint) = target.join("api/master_password/lock") {
-        let _ = client
-            .post(endpoint)
-            .header("x-nedra-session", token)
-            .send()
-            .await;
-    }
-}
-
-fn schedule_revoke(client: reqwest::Client, target: &Url, token: String) {
-    let target = target.clone();
-    tauri::async_runtime::spawn(async move { revoke_session(&client, &target, &token).await });
-}
-
 async fn await_approval(
     client: &reqwest::Client,
     target: &Url,
     start: &ConnectionStart,
+    verifier: &str,
     runtime: &ServerRuntime,
     generation: u64,
-) -> Result<String, String> {
+) -> Result<Grant, String> {
     let endpoint = target
         .join("api/desktop/connections/poll")
         .map_err(|_| "Could not initialize the server connection")?;
     let body = serde_json::to_vec(&serde_json::json!({
         "request": start.request,
         "secret": start.secret,
+        "verifier": verifier,
     }))
     .map_err(|_| "Could not initialize the server connection")?;
     let deadline = Instant::now() + Duration::from_millis(start.expires_in_ms);
@@ -370,22 +464,109 @@ async fn await_approval(
         match poll.state.as_str() {
             "pending" => tokio::time::sleep(Duration::from_secs(1)).await,
             "approved" => {
-                let token = poll
-                    .session_token
-                    .filter(|value| {
-                        value.len() == 43
-                            && value.bytes().all(|byte| {
-                                byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-'
-                            })
-                    })
-                    .ok_or("The server returned an invalid Desktop session")?;
-                return Ok(token);
+                let (Some(connection_id), Some(secret)) = (poll.connection_id, poll.grant) else {
+                    return Err("The server returned an invalid Desktop connection".into());
+                };
+                return Ok(Grant {
+                    connection_id,
+                    secret: token(secret)?,
+                });
             }
             "denied" => return Err("Desktop access was denied".into()),
             "expired" => return Err("The approval request expired".into()),
-            "revoked" => return Err("Desktop access was revoked".into()),
             _ => return Err("The server refused the approval request".into()),
         }
+    }
+}
+
+// Browser approval for a Desktop without a usable grant.
+async fn approve(
+    app: &tauri::AppHandle,
+    client: &reqwest::Client,
+    target: &Url,
+    device_id: &str,
+    runtime: &ServerRuntime,
+    generation: u64,
+) -> Result<Grant, String> {
+    let verifier = random_secret();
+    let start = start_connection(client, target, device_id, &challenge(&verifier)).await?;
+    let result = async {
+        if !runtime.is_current(generation) {
+            return Err("Connection cancelled".to_string());
+        }
+        emit(app, "opening", Some(target), None, Some(&start.code), None);
+        crate::native::open_external(start.verification_url.clone())?;
+        await_approval(client, target, &start, &verifier, runtime, generation).await
+    }
+    .await;
+    if result.is_err() {
+        cancel_approval(client, target, &start).await;
+    }
+    result
+}
+
+// Exchanges the grant for a one-time sign-in ticket and keeps the rotated grant.
+async fn sign_in_ticket(
+    client: &reqwest::Client,
+    target: &Url,
+    grant: &Grant,
+) -> Result<(String, Grant), String> {
+    let response = client
+        .post(
+            target
+                .join("api/desktop/connections/ticket")
+                .map_err(|_| "Could not initialize the server connection")?,
+        )
+        .json(&serde_json::json!({
+            "connection_id": grant.connection_id,
+            "grant": grant.secret,
+        }))
+        .send()
+        .await
+        .map_err(|_| "The server is unreachable or its certificate is invalid")?;
+    if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+        wipe_grant(target).await;
+        return Err(REVOKED.into());
+    }
+    if !response.status().is_success() {
+        return Err("The server refused the Desktop connection".into());
+    }
+    let issued: TicketResponse = serde_json::from_slice(
+        &response
+            .bytes()
+            .await
+            .map_err(|_| "The server returned an invalid Desktop connection")?,
+    )
+    .map_err(|_| "The server returned an invalid Desktop connection")?;
+    Ok((
+        token(issued.ticket)?,
+        Grant {
+            connection_id: grant.connection_id.clone(),
+            secret: token(issued.grant)?,
+        },
+    ))
+}
+
+// Returns the sign-in ticket and whether the grant was kept for the next launch.
+async fn acquire(
+    app: &tauri::AppHandle,
+    target: &Url,
+    device_id: &str,
+    runtime: &ServerRuntime,
+    generation: u64,
+) -> Result<(String, bool), String> {
+    let client = client()?;
+    let grant = match stored_grant(target).await {
+        Some(grant) => grant,
+        None => approve(app, &client, target, device_id, runtime, generation).await?,
+    };
+    let (ticket, rotated) = sign_in_ticket(&client, target, &grant).await?;
+    Ok((ticket, store_grant(target, &rotated).await))
+}
+
+fn lock_server_window(app: &tauri::AppHandle) {
+    if let Some(server) = app.get_webview_window("server") {
+        let _ = server.eval(LOCK_SERVER_SESSION);
     }
 }
 
@@ -419,47 +600,39 @@ pub async fn server_connect(
     let runtime = app.state::<ServerRuntime>();
     let generation = runtime.begin();
     emit_status(&app, "opening", Some(&target), None);
-    let (client, approval) = match start_connection(&target).await {
-        Ok(value) => value,
+    let saved = match load(&app) {
+        Ok(saved) => saved,
         Err(error) => {
-            let _finalize = runtime
-                .finalize
-                .lock()
-                .map_err(|_| "Server connection state unavailable")?;
-            if runtime.finish(generation) {
-                emit_status(&app, "failed", Some(&target), Some(&error));
-            }
-            return Err(error);
+            return fail(&app, &runtime, generation, &target, error);
         }
     };
-    if !runtime.is_current(generation) {
-        cancel_approval(&client, &target, &approval).await;
-        return Err("Connection cancelled".into());
-    }
-    if let Err(error) = crate::native::open_external(approval.verification_url.clone()) {
-        cancel_approval(&client, &target, &approval).await;
-        let _finalize = runtime
-            .finalize
-            .lock()
-            .map_err(|_| "Server connection state unavailable")?;
-        if runtime.finish(generation) {
-            emit_status(&app, "failed", Some(&target), Some(&error));
+    // A different address is a new connection: the grant for the old one is dropped.
+    if let Some(previous) = saved
+        .origin
+        .as_deref()
+        .and_then(|value| Url::parse(value).ok())
+    {
+        if previous != target {
+            wipe_grant(&previous).await;
         }
-        return Err(error);
     }
-    let session = match await_approval(&client, &target, &approval, &runtime, generation).await {
-        Ok(session) => session,
-        Err(error) => {
-            cancel_approval(&client, &target, &approval).await;
+    let device_id = saved
+        .device_id
+        .unwrap_or_else(|| URL_SAFE_NO_PAD.encode(uuid::Uuid::new_v4().as_bytes()));
+    let (ticket, remembered) = match acquire(&app, &target, &device_id, &runtime, generation).await
+    {
+        Ok(value) => value,
+        Err(error) if error == REVOKED => {
             let _finalize = runtime
                 .finalize
                 .lock()
                 .map_err(|_| "Server connection state unavailable")?;
             if runtime.finish(generation) {
-                emit_status(&app, "failed", Some(&target), Some(&error));
+                emit_status(&app, "closed", Some(&target), None);
             }
             return Err(error);
         }
+        Err(error) => return fail(&app, &runtime, generation, &target, error),
     };
 
     let _finalize = runtime
@@ -467,34 +640,21 @@ pub async fn server_connect(
         .lock()
         .map_err(|_| "Server connection state unavailable")?;
     if !runtime.is_current(generation) {
-        schedule_revoke(client, &target, session);
         return Err("Connection cancelled".into());
     }
-    let main = match app.get_webview_window("main") {
-        Some(main) => main,
-        None => {
-            schedule_revoke(client, &target, session);
-            let error = "Application window unavailable".to_string();
-            runtime.finish(generation);
-            emit_status(&app, "failed", Some(&target), Some(&error));
-            return Err(error);
-        }
-    };
-    if let Ok(mut current) = runtime.session.lock() {
-        *current = Some((target.clone(), session.clone()));
-    } else {
-        schedule_revoke(client, &target, session);
+    let Some(main) = app.get_webview_window("main") else {
+        let error = "Application window unavailable".to_string();
         runtime.finish(generation);
-        return Err("Server connection state unavailable".into());
-    }
+        emit_status(&app, "failed", Some(&target), Some(&error));
+        return Err(error);
+    };
     // Keep the shell on its current page while locking the local vault. Navigating
-    // it here can remount DesktopGate, auto-connect again and revoke this session.
+    // it here can remount DesktopGate and auto-connect again.
     crate::lock::lock_local_for_server(&app);
-    let mut bootstrap = target.join("desktop-session").map_err(|_| {
-        runtime.revoke_open_session();
-        "Could not initialize the server connection"
-    })?;
-    bootstrap.set_fragment(Some(&format!("session={session}")));
+    let mut bootstrap = target
+        .join("desktop-session")
+        .map_err(|_| "Could not initialize the server connection")?;
+    bootstrap.set_fragment(Some(&format!("ticket={ticket}")));
     let window = match WebviewWindowBuilder::new(&app, "server", WebviewUrl::External(bootstrap))
         .title(format!("Nedra — {}", target.host_str().unwrap_or_default()))
         .inner_size(1100.0, 800.0)
@@ -509,16 +669,14 @@ pub async fn server_connect(
     {
         Ok(window) => window,
         Err(_) => {
-            runtime.revoke_open_session();
             let error = "Could not open the server window".to_string();
             runtime.finish(generation);
             emit_status(&app, "failed", Some(&target), Some(&error));
             return Err(error);
         }
     };
-    let choice = connected_choice(&target);
+    let choice = connected_choice(&target, device_id);
     if let Err(error) = save(&app, &choice) {
-        runtime.revoke_open_session();
         let _ = window.close();
         let _ = main.show();
         runtime.finish(generation);
@@ -529,8 +687,25 @@ pub async fn server_connect(
     let _ = window.show();
     let _ = window.set_focus();
     runtime.finish(generation);
-    emit_status(&app, "open", Some(&target), None);
+    emit(&app, "open", Some(&target), None, None, Some(remembered));
     Ok(choice)
+}
+
+fn fail(
+    app: &tauri::AppHandle,
+    runtime: &ServerRuntime,
+    generation: u64,
+    target: &Url,
+    error: String,
+) -> Result<ServerChoice, String> {
+    let _finalize = runtime
+        .finalize
+        .lock()
+        .map_err(|_| "Server connection state unavailable")?;
+    if runtime.finish(generation) {
+        emit_status(app, "failed", Some(target), Some(&error));
+    }
+    Err(error)
 }
 
 fn disconnect(app: &tauri::AppHandle) -> Result<ServerChoice, String> {
@@ -540,12 +715,8 @@ fn disconnect(app: &tauri::AppHandle) -> Result<ServerChoice, String> {
         .lock()
         .map_err(|_| "Server connection state unavailable")?;
     runtime.cancel();
-    runtime.revoke_open_session();
-    let choice = load(app).and_then(|choice| {
-        let choice = closed_choice(choice);
-        save(app, &choice)?;
-        Ok(choice)
-    });
+    lock_server_window(app);
+    let choice = load(app);
     let had_window = if let Some(server) = app.get_webview_window("server") {
         let _ = server.close();
         true
@@ -572,18 +743,58 @@ pub fn server_disconnect(app: tauri::AppHandle) -> Result<ServerChoice, String> 
     disconnect(&app)
 }
 
+// Revokes the connection on the server and removes the grant; the address is forgotten.
+#[tauri::command]
+pub async fn server_forget(app: tauri::AppHandle) -> Result<ServerChoice, String> {
+    if app.get_webview_window("server").is_some() {
+        return Err("Close the server window first".into());
+    }
+    let saved = load(&app)?;
+    if let Some(target) = saved
+        .origin
+        .as_deref()
+        .and_then(|value| Url::parse(value).ok())
+    {
+        if let Some(grant) = stored_grant(&target).await {
+            let response = client()?
+                .post(
+                    target
+                        .join("api/desktop/connections/revoke")
+                        .map_err(|_| "Could not initialize the server connection")?,
+                )
+                .json(&serde_json::json!({
+                    "connection_id": grant.connection_id,
+                    "grant": grant.secret,
+                }))
+                .send()
+                .await
+                .map_err(|_| "The server is unreachable; the connection was not revoked")?;
+            // 401 means it is already revoked.
+            if !response.status().is_success()
+                && response.status() != reqwest::StatusCode::UNAUTHORIZED
+            {
+                return Err("The server refused to revoke the connection".into());
+            }
+        }
+        wipe_grant(&target).await;
+    }
+    let choice = ServerChoice {
+        origin: None,
+        selected: false,
+        device_id: saved.device_id,
+    };
+    save(&app, &choice)?;
+    Ok(choice)
+}
+
 pub fn disconnect_on_lock(app: &tauri::AppHandle) {
     let runtime = app.state::<ServerRuntime>();
     let Ok(_finalize) = runtime.finalize.lock() else {
         return;
     };
     let was_opening = runtime.cancel();
-    runtime.revoke_open_session();
+    lock_server_window(app);
     let had_window = if let Some(server) = app.get_webview_window("server") {
-        if let Ok(choice) = load(app) {
-            let choice = closed_choice(choice);
-            let _ = save(app, &choice);
-        }
         let _ = server.close();
         true
     } else {
@@ -597,25 +808,19 @@ pub fn disconnect_on_lock(app: &tauri::AppHandle) {
 pub fn app_exit_requested(app: &tauri::AppHandle) {
     let runtime = app.state::<ServerRuntime>();
     runtime.mark_exiting();
-    runtime.revoke_open_session();
+    lock_server_window(app);
 }
 
 pub fn server_window_destroyed(app: &tauri::AppHandle) -> bool {
     let runtime = app.state::<ServerRuntime>();
     runtime.cancel();
-    runtime.revoke_open_session();
     if runtime.is_exiting() {
         return false;
     }
-    let mut saved_origin = None;
-    if let Ok(choice) = load(app) {
-        let choice = closed_choice(choice);
-        saved_origin = choice.origin.clone();
-        let _ = save(app, &choice);
-    }
-    let parsed = saved_origin
-        .as_deref()
-        .and_then(|value| Url::parse(value).ok());
+    let parsed = load(app)
+        .ok()
+        .and_then(|choice| choice.origin)
+        .and_then(|value| Url::parse(&value).ok());
     emit_status(app, "closed", parsed.as_ref(), None);
     true
 }
@@ -632,7 +837,7 @@ pub fn server_local(app: tauri::AppHandle) -> Result<ServerChoice, String> {
         return Err("Close the server window first".into());
     }
     crate::lock::lock_local(&app);
-    let choice = local_choice();
+    let choice = local_choice(load(&app).ok().and_then(|saved| saved.device_id));
     save(&app, &choice)?;
     if let Some(main) = app.get_webview_window("main") {
         let _ = main.show();
@@ -643,7 +848,7 @@ pub fn server_local(app: tauri::AppHandle) -> Result<ServerChoice, String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        allowed_navigation, closed_choice, connected_choice, local_choice, origin,
+        allowed_navigation, challenge, connected_choice, local_choice, origin, random_secret,
         webview_version_at_least, ServerChoice, ServerRuntime,
     };
 
@@ -714,41 +919,50 @@ mod tests {
     }
 
     #[test]
-    fn exit_preserves_selection_while_close_and_lock_clear_it() {
+    fn exit_cancels_an_in_flight_connection() {
         let runtime = ServerRuntime::default();
         let opening = runtime.begin();
         runtime.mark_exiting();
         assert!(runtime.is_exiting());
         assert!(!runtime.is_current(opening));
-
-        let selected = connected_choice(&origin("https://vault.example").unwrap());
-        assert!(selected.selected);
-        assert_eq!(selected.origin.as_deref(), Some("https://vault.example/"));
-        let closed = closed_choice(selected);
-        assert!(!closed.selected);
-        assert_eq!(closed.origin.as_deref(), Some("https://vault.example/"));
     }
 
     #[test]
-    fn persisted_choice_contains_only_mode_and_origin() {
-        let server = connected_choice(&origin("https://vault.example:8443").unwrap());
+    fn persisted_choice_contains_only_origin_selected_and_device() {
+        let server = connected_choice(
+            &origin("https://vault.example:8443").unwrap(),
+            "device".into(),
+        );
         assert_eq!(
             serde_json::to_value(server).unwrap(),
             serde_json::json!({
                 "origin": "https://vault.example:8443/",
-                "selected": true
+                "selected": true,
+                "device_id": "device"
             })
         );
         assert_eq!(
-            serde_json::to_value(local_choice()).unwrap(),
-            serde_json::json!({"origin": null, "selected": true})
+            serde_json::to_value(local_choice(None)).unwrap(),
+            serde_json::json!({"origin": null, "selected": true, "device_id": null})
         );
         assert!(serde_json::from_value::<ServerChoice>(serde_json::json!({
             "origin": "https://vault.example/",
             "selected": true,
-            "password": "must-not-be-accepted"
+            "grant": "must-not-be-accepted"
         }))
         .is_err());
+    }
+
+    #[test]
+    fn pkce_values_match_the_server_format() {
+        let verifier = random_secret();
+        assert_eq!(verifier.len(), 43);
+        assert_eq!(challenge(verifier.as_str()).len(), 43);
+        // RFC 7636 appendix B vector.
+        assert_eq!(
+            challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+        );
     }
 
     #[test]

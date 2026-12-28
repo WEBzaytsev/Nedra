@@ -142,8 +142,23 @@ refuses an out-of-order counter or failed authentication.
 
 The extension stays unlocked until your vault's **inactivity timeout** (Settings →
 General), at most 12 hours, until you lock it (🔒 in the popup), until you disconnect it
-(Nedra Settings → **Browser extension** → Disconnect), until the master password
+(Nedra **Connections** → Revoke), until the master password
 changes, or until the browser or the server restarts.
+
+### Connections and revoking a browser
+
+The first unlock from a browser adds it to **Connections** in your Nedra web
+app, named after the browser. The row stays there across browser and server restarts and
+shows **Password needed** while no session is open and **Active** while one is. It holds no
+secret: the extension still keeps only its session token, and every unlock still asks
+for the master password.
+
+**Revoke** a browser there to end its open session at once and block new unlocks from that
+browser; the extension then asks for the password again and is refused. A revoked row stays
+listed for 30 days and is then deleted, after which that browser can unlock and be listed
+again. **Revoke all others** does the same for every connection except the one you are
+using. An administrator reset or deactivation of your account revokes all your
+connections; changing your own password does not.
 
 ## Fill, copy and 2FA
 
@@ -179,9 +194,10 @@ password at the moment of a fill or copy, compute a 2FA code, and keep the sessi
 Every other route refuses it (`403 extension_scope`). Search does show your logins' names,
 usernames and sites (50 per query), but it cannot open the full vault list, read
 notes, history, custom fields or attachments, export, back up, change settings or delete
-anything. Each browser profile has one extension session: unlocking again (also after a
-browser restart, which drops the old token) replaces it, using a random installation id the
-extension keeps; it is not a secret and opens nothing. At most 8 extension sessions exist at
+anything. Each browser profile has one extension session and one entry on the Connections screen:
+unlocking again (also after a browser restart, which drops the old token) replaces the
+session and reuses the entry, using a random installation id the extension keeps; it is not
+a secret and opens nothing. At most 8 extension sessions exist at
 a time, separate from web sessions. In server mode the
 token lives in the browser's memory-only session storage, readable only by the
 extension's own pages; in desktop mode the app keeps it and the extension has none.
@@ -221,7 +237,7 @@ extension's own pages; in desktop mode the app keeps it and the extension has no
 - Software running as your user on your computer can read browser memory and is outside
   what the extension (or the vault) protects against.
 - A stolen extension token is still limited to the five routes above, the inactivity
-  timeout and 12 hours, and can be disconnected in Settings; but within those it can read
+  timeout and 12 hours, and can be revoked in Connections; but within those it can read
   login passwords one by one (rate-limited to 300 per hour).
 - Desktop mode: anything that can use the extension's pairing key (the extension
   itself, or software running as you) can ask the unlocked app for logins the same way.
