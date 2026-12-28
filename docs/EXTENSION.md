@@ -142,12 +142,12 @@ refuses an out-of-order counter or failed authentication.
 
 The extension stays unlocked until your vault's **inactivity timeout** (Settings →
 General), at most 12 hours, until you lock it (🔒 in the popup), until you disconnect it
-(Nedra Settings → **Connections** → Revoke), until the master password
+(Nedra **Connections** → Revoke), until the master password
 changes, or until the browser or the server restarts.
 
 ### Connections and revoking a browser
 
-The first unlock from a browser adds it to **Settings → Connections** in your Nedra web
+The first unlock from a browser adds it to **Connections** in your Nedra web
 app, named after the browser. The row stays there across browser and server restarts and
 shows **Password needed** while no session is open and **Active** while one is. It holds no
 secret: the extension still keeps only its session token, and every unlock still asks
@@ -237,7 +237,7 @@ extension's own pages; in desktop mode the app keeps it and the extension has no
 - Software running as your user on your computer can read browser memory and is outside
   what the extension (or the vault) protects against.
 - A stolen extension token is still limited to the five routes above, the inactivity
-  timeout and 12 hours, and can be revoked in Settings → Connections; but within those it can read
+  timeout and 12 hours, and can be revoked in Connections; but within those it can read
   login passwords one by one (rate-limited to 300 per hour).
 - Desktop mode: anything that can use the extension's pairing key (the extension
   itself, or software running as you) can ask the unlocked app for logins the same way.

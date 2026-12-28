@@ -12,8 +12,8 @@ This file records public Nedra releases.
 
 ### Persistent client connections
 
-- Desktop and browser-extension connections are now stored on the server (schema 11 table `client_connections`) and listed on the new **Settings → Connections** screen, with rename, revoke and revoke-all-others. Revoking ends the connection's open sessions at once; for a browser extension it also blocks new unlocks from that browser.
-- Desktop connects to a server once by instance link and approval. Later launches reconnect without the link or the Connect button and open the sign-in form for username and master password. The grant is kept in the operating system's credential store; without one, Desktop asks for approval on every launch. **Forget server** revokes the connection and removes the stored grant.
+- Desktop and browser-extension connections are now stored on the server (schema 11 table `client_connections`) and listed on the new **Connections** screen, with rename, revoke and revoke-all-others. Revoking ends the connection's open sessions at once; for a browser extension it also blocks new unlocks from that browser.
+- Desktop connects to a server once by instance link and approval. Later launches reconnect without the link or the Connect button and open the sign-in form for username and master password. The grant is kept in the operating system's credential store; without one, Desktop asks for approval on every launch. **Forget this server** revokes the connection and removes the stored grant.
 - Desktop approval no longer copies an open web session, so Desktop now asks for the master password. Older Desktop builds are refused by a 6.0.0 server.
 - Removed the old extension session list endpoints, the Desktop revoke on the approval page and the Desktop approval that opened a session. Connections made before 6.0.0 were in memory only: each browser unlocks once and each Desktop connects once.
 
