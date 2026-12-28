@@ -4,11 +4,9 @@ import {
   Flex,
   Text,
   Alert,
-  Button,
   Col,
   Divider,
   NumberInput,
-  PlaceholderContainer,
   Row,
   Switch,
   Tab,
@@ -20,8 +18,6 @@ import {
 import { toaster } from "@gravity-ui/uikit/toaster-singleton";
 import { useStoreActions, useStoreState } from "easy-peasy";
 import { useTranslation } from "react-i18next";
-import apiClient from "../api/client";
-import { errorDetail } from "../lib/http";
 import { IS_DESKTOP } from "../platform";
 import DesktopExtensionSettings from "./extension/DesktopExtensionSettings";
 import Dialog from "./TaskSurface";
@@ -77,7 +73,7 @@ const isDirty = (form, settings) =>
   form.update_check_enabled !== (settings.update_check_enabled ?? true);
 
 const SettingsModal = ({ open, onClose }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const titleId = useId();
   const updatesLabelId = `${titleId}-updates`;
 
@@ -89,11 +85,6 @@ const SettingsModal = ({ open, onClose }) => {
   const [invalidKey, setInvalidKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("general");
-  const [sessions, setSessions] = useState([]);
-  const [sessionsError, setSessionsError] = useState("");
-  const [sessionsLoading, setSessionsLoading] = useState(false);
-  const [sessionsAttempt, setSessionsAttempt] = useState(0);
-  const [disconnecting, setDisconnecting] = useState("");
 
   useEffect(() => {
     if (open) {
@@ -101,44 +92,8 @@ const SettingsModal = ({ open, onClose }) => {
       setFormError("");
       setInvalidKey("");
       setTab("general");
-      setSessionsError("");
     }
   }, [open, settings]);
-
-  useEffect(() => {
-    if (!open || tab !== "extension" || IS_DESKTOP) return;
-    let active = true;
-    setSessionsLoading(true);
-    setSessionsError("");
-    apiClient
-      .get("/extension/sessions")
-      .then(({ data }) => {
-        if (active) setSessions(data);
-      })
-      .catch(async (err) => {
-        const message = await errorDetail(err, t("extension.loadError"));
-        if (active) setSessionsError(message);
-      })
-      .finally(() => {
-        if (active) setSessionsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [open, tab, t, sessionsAttempt]);
-
-  const disconnect = async (id) => {
-    setDisconnecting(id);
-    setSessionsError("");
-    try {
-      await apiClient.delete(`/extension/sessions/${encodeURIComponent(id)}`);
-      setSessions((current) => current.filter((session) => session.id !== id));
-    } catch (err) {
-      setSessionsError(await errorDetail(err, t("extension.disconnectError")));
-    } finally {
-      setDisconnecting("");
-    }
-  };
 
   const handleSave = async () => {
     const invalidField = FIELDS.find(({ key, min, max }) => {
@@ -208,7 +163,7 @@ const SettingsModal = ({ open, onClose }) => {
         >
           <TabList className={sp({ mb: 5 })} contentOverflow="scroll" size="l">
             <Tab value="general">{t("settings.general")}</Tab>
-            <Tab value="extension">{t("extension.title")}</Tab>
+            {IS_DESKTOP && <Tab value="extension">{t("desktopExtension.title")}</Tab>}
           </TabList>
           <TabPanel value="general">
             <Flex direction="column" gap="spacing-5" minWidth="0">
@@ -278,86 +233,11 @@ const SettingsModal = ({ open, onClose }) => {
               )}
             </Flex>
           </TabPanel>
-          <TabPanel value="extension">
-            {IS_DESKTOP ? (
+          {IS_DESKTOP && (
+            <TabPanel value="extension">
               <DesktopExtensionSettings open={open} />
-            ) : (
-              <Flex direction="column" gap="spacing-4" minWidth="0">
-                <Flex direction="column" gap="spacing-1">
-                  <Text variant="subheader-1">{t("extension.connected")}</Text>
-                  <Text color="secondary" variant="caption-2">
-                    {t("extension.description")}
-                  </Text>
-                </Flex>
-                {sessionsLoading && <Text role="status">{t("common.labels.loading")}</Text>}
-                {sessionsError && (
-                  <Alert
-                    message={sessionsError}
-                    size="s"
-                    theme="danger"
-                    actions={
-                      <Button size="xl" onClick={() => setSessionsAttempt((value) => value + 1)}>
-                        {t("common.actions.retry")}
-                      </Button>
-                    }
-                  />
-                )}
-                {!sessionsLoading &&
-                  !sessionsError &&
-                  (sessions.length ? (
-                    <Flex
-                      aria-label={t("extension.connected")}
-                      direction="column"
-                      gap="spacing-3"
-                      role="list"
-                    >
-                      {sessions.map((session) => (
-                        <Row alignItems="center" gap="spacing-3" key={session.id} role="listitem">
-                          <Col minWidth="0" size={{ xs: 12, s: 8 }}>
-                            <Flex direction="column" gap="spacing-1">
-                              <Text variant="subheader-1" wordBreak="break-word">
-                                {session.browser}
-                              </Text>
-                              <Text color="secondary" variant="caption-2">
-                                {t("extension.connectedAt", {
-                                  date: new Date(session.created).toLocaleString(
-                                    i18n.resolvedLanguage
-                                  ),
-                                })}
-                              </Text>
-                              <Text color="secondary" variant="caption-2">
-                                {t("extension.lastUsed", {
-                                  date: new Date(session.last_used).toLocaleString(
-                                    i18n.resolvedLanguage
-                                  ),
-                                })}
-                              </Text>
-                            </Flex>
-                          </Col>
-                          <Col size={{ xs: 12, s: 4 }}>
-                            <Button
-                              disabled={disconnecting === session.id}
-                              loading={disconnecting === session.id}
-                              onClick={() => disconnect(session.id)}
-                              size="l"
-                              view="outlined-danger"
-                            >
-                              {t("extension.disconnect", { browser: session.browser })}
-                            </Button>
-                          </Col>
-                        </Row>
-                      ))}
-                    </Flex>
-                  ) : (
-                    <PlaceholderContainer
-                      size="s"
-                      direction="column"
-                      title={t("extension.empty")}
-                    />
-                  ))}
-              </Flex>
-            )}
-          </TabPanel>
+            </TabPanel>
+          )}
         </TabProvider>
       </Dialog.Body>
       <Dialog.Footer

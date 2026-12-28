@@ -21,7 +21,7 @@ import BrandMark from "../components/BrandMark";
 import PasswordField from "../components/PasswordField";
 import ThemeToggle from "../components/ThemeToggle";
 import { getMasterPasswordStrength } from "../lib/passwordStrength";
-import { LOGOUT_NOTICE, isDesktopServerSession } from "../utils";
+import { DESKTOP_TICKET, LOGOUT_NOTICE } from "../utils";
 import { IS_DESKTOP } from "../platform";
 
 const LoginPage = () => {
@@ -82,7 +82,13 @@ const LoginPage = () => {
       reportError(t("auth.validation.enterMasterPassword"), "password", passwordRef);
       return;
     }
-    authenticate({ endpoint: "/auth/login", username, password: value, returnTo: state?.returnTo });
+    authenticate({
+      endpoint: "/auth/login",
+      username,
+      password: value,
+      ticket: sessionStorage.getItem(DESKTOP_TICKET),
+      returnTo: state?.returnTo,
+    });
   };
 
   const handleCreate = () => {
@@ -184,20 +190,6 @@ const LoginPage = () => {
             >
               {t("auth.recoveryContinue")}
             </Button>
-          </Flex>
-        </Card>
-      </Container>
-    );
-
-  if (isDesktopServerSession())
-    return (
-      <Container maxWidth="440px" gutters="spacing-3" paddingBlock="spacing-10">
-        <Card view="outlined">
-          <Flex direction="column" gap="spacing-5" padding="spacing-6">
-            <Box as="h1" margin="0">
-              <Text variant="header-1">{t("desktopConnect.reconnectTitle")}</Text>
-            </Box>
-            <Alert theme="info" message={t("desktopConnect.reconnectDescription")} />
           </Flex>
         </Card>
       </Container>

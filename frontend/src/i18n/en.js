@@ -129,17 +129,35 @@ const en = {
       error: "Could not connect. Start a new connection from the extension popup.",
       leave: "Return to vault",
     },
-    title: "Browser extension",
-    connected: "Connected browsers",
-    description: "Disconnect a browser to end its fill-only session.",
-    connectedAt: "Connected {{date}}",
-    lastUsed: "Last used {{date}}",
-    disconnect: "Disconnect {{browser}}",
-    empty: "No browser is connected right now",
-    loadError: "Could not load connected browsers.",
-    disconnectError: "Could not disconnect this browser.",
+  },
+  connections: {
+    title: "Connections",
+    description:
+      "Desktop apps and browser extensions that can ask for your vault. A revoked one stops working at once.",
+    empty:
+      "Nothing is connected yet. Connect Nedra Desktop from its server screen, or the extension from its popup.",
+    thisWindow: "This window",
+    kind: { desktop: "Desktop app", extension: "Browser extension" },
+    state: { active: "Active", password_needed: "Password needed", revoked: "Revoked" },
+    created: "Connected {{date}}",
+    lastUsed: "last used {{date}}",
+    nameLabel: "Name",
+    rename: "Rename",
+    renameFor: "Rename {{name}}",
+    revoke: "Revoke",
+    revokeFor: "Revoke {{name}}",
+    revokeTitle: "Revoke this connection?",
+    revokeMessage: "{{name}} will stop working at once. To use it again, connect it anew.",
+    revokeOthers: "Revoke all others",
+    revokeOthersTitle: "Revoke all other connections?",
+    revokeOthersMessage:
+      "Every connection except this window will stop working at once. Revoked connections need to be connected anew.",
+    loadError: "Could not load connections.",
+    renameError: "Could not rename this connection.",
+    revokeError: "Could not revoke the connection.",
   },
   desktopExtension: {
+    title: "Browser extension",
     unavailable: "Browser extensions are unavailable in this copy of Nedra.",
     allow: "Allow browser extensions",
     description:
@@ -880,7 +898,7 @@ en.desktopGate = {
   closeWindow: "Close server window",
   changeVault: "Switch vault",
   serverSession:
-    "This window uses the access approved in your system browser. Closing it does not revoke the server session.",
+    "Sign in in the server window with your username and master password. Closing the window keeps this device connected.",
   addressHint: "HTTPS only, without a path or parameters",
   invalidAddress:
     "Use an address like https://vault.example.com without a path, parameters or credentials",
@@ -895,25 +913,28 @@ en.desktopGate = {
   openFailedTitle: "Your vault could not be opened",
   openFailedDescription:
     "Close other Nedra windows and check that the application is fully installed, then try again.",
+  forget: "Forget this server",
+  forgetTitle: "Forget this server?",
+  forgetMessage:
+    "{{address}} will be removed from this app and its connection revoked. To use it again, enter the address and approve it in your browser.",
+  forgetFailed: "Could not forget the server. Retry.",
+  addressChanged: "The server did not answer at this address. If it moved, enter the new address.",
 };
 en.desktopConnect = {
   title: "Allow Nedra Desktop?",
   description:
-    "Nedra Desktop requested access to this server vault. Allow only if you started the request in the desktop app.",
-  allow: "Allow desktop access",
+    "Nedra Desktop asks to connect to this server. Allow it only if you started this request in the app and the code below matches the one it shows.",
+  allow: "Allow connection",
   deny: "Deny",
-  revoke: "Revoke desktop access",
   working: "Saving your decision…",
-  approved: "Desktop access approved. You can return to the app.",
+  approved: "Connected. Return to the app and sign in with your master password.",
   denied: "Desktop access was not granted.",
-  revoked: "Desktop access was revoked.",
   unavailable: "This request is invalid, expired or was already answered.",
-  opening: "Opening the approved server vault…",
   sessionFailed:
     "The approved desktop session is unavailable. Start a new request in Nedra Desktop.",
-  reconnectTitle: "Connect again from Nedra Desktop",
-  reconnectDescription:
-    "Direct sign-in is unavailable in the desktop server window. Close it and start a new connection request in Nedra Desktop, then approve it in your system browser.",
+  device: "Device",
+  platform: "System",
+  code: "Match code",
 };
 
 export default en;

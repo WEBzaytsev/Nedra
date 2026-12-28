@@ -7,6 +7,7 @@ import {
   ArrowUpFromLine,
   Bars,
   ChevronDown,
+  Display,
   FolderOpen,
   Gear,
   Globe,
@@ -45,6 +46,7 @@ import { IS_DESKTOP } from "../platform";
 
 import BrandMark from "./BrandMark";
 import PasswordChangeDialog from "./PasswordChangeDialog";
+import ConnectionsDialog from "./ConnectionsDialog";
 import RecoveryCodeDialog from "./RecoveryCodeDialog";
 import SettingsModal from "./SettingsModal";
 import UpdateDialog from "./UpdateDialog";
@@ -78,7 +80,13 @@ const TopMenu = () => {
   const phone = !isMediaActive("s");
   const routedUtility =
     phone ||
-    ["/settings", "/account/password", "/account/recovery", "/updates"].includes(location.pathname);
+    [
+      "/settings",
+      "/account/password",
+      "/account/recovery",
+      "/account/connections",
+      "/updates",
+    ].includes(location.pathname);
   const currentUser = getCurrentUser();
   const admin = currentUser?.role === "admin";
   const language = (i18n.resolvedLanguage ?? i18n.language)?.startsWith("ru") ? "ru" : "en";
@@ -88,6 +96,7 @@ const TopMenu = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const [connectionsOpen, setConnectionsOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
   const mobileMenuButton = useRef(null);
   const utilityReturnTarget = useRef(null);
@@ -148,6 +157,17 @@ const TopMenu = () => {
       return;
     }
     setRecoveryOpen(true);
+  };
+  const openConnections = (event) => {
+    rememberUtilityTrigger(event);
+    closeMobileNav();
+    if (routedUtility) {
+      navigate("/account/connections", {
+        state: { taskReturn: location.pathname + location.search },
+      });
+      return;
+    }
+    setConnectionsOpen(true);
   };
   const openUpdate = (event) => {
     rememberUtilityTrigger(event);
@@ -227,6 +247,12 @@ const TopMenu = () => {
       : []),
     { id: "password", label: t("auth.changePassword"), icon: Key, action: openPassword },
     { id: "recovery", label: t("auth.recoveryTitle"), icon: Key, action: openRecovery },
+    {
+      id: "connections",
+      label: t("connections.title"),
+      icon: Display,
+      action: openConnections,
+    },
     ...(updateAvailable
       ? [
           {
@@ -458,6 +484,7 @@ const TopMenu = () => {
       {admin && <SettingsModal open={settingsOpen} onClose={() => closeUtility(setSettingsOpen)} />}
       <PasswordChangeDialog open={passwordOpen} onClose={() => closeUtility(setPasswordOpen)} />
       <RecoveryCodeDialog open={recoveryOpen} onClose={() => closeUtility(setRecoveryOpen)} />
+      <ConnectionsDialog open={connectionsOpen} onClose={() => closeUtility(setConnectionsOpen)} />
       <UpdateDialog open={updateOpen} onClose={() => closeUtility(setUpdateOpen)} />
     </>
   );

@@ -41,6 +41,7 @@ const routes = [
     { path: "/settings", section: "settings", role: "admin" },
     { path: "/account/password", section: "password" },
     { path: "/account/recovery", section: "recovery" },
+    { path: "/account/connections", section: "connections" },
     { path: "/updates", section: "updates" },
   ].map(({ path, section, role }) => ({
     path,
