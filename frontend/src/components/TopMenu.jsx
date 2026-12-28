@@ -78,13 +78,7 @@ const TopMenu = () => {
   const phone = !isMediaActive("s");
   const routedUtility =
     phone ||
-    [
-      "/settings",
-      "/account/password",
-      "/account/security-key",
-      "/account/recovery",
-      "/updates",
-    ].includes(location.pathname);
+    ["/settings", "/account/password", "/account/recovery", "/updates"].includes(location.pathname);
   const currentUser = getCurrentUser();
   const admin = currentUser?.role === "admin";
   const language = (i18n.resolvedLanguage ?? i18n.language)?.startsWith("ru") ? "ru" : "en";
