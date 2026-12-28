@@ -50,12 +50,68 @@ A cutover is an offline operator procedure, not a transitional release:
 4. Run the bounded offline converter against a copy. It decrypts with an authorized administrator credential, rewrites every authenticated value into the Nedra 5 domain, sets SQLite application id `0x4E454452`, schema `10`, and vault format `3`, and invalidates credentials that cannot be rewrapped without their owners.
 5. Verify the converted file with `nedra-admin check`, then decrypt every entry and attachment through the normal Nedra 5 API before publication.
 6. Start a clean Nedra 5 Compose project and volume. Do not reuse the old project name or volume.
-7. Administrators reset affected human credentials and rotate MCP service tokens. Users re-enrol security keys, device unlock, Touch ID, browser extension pairing, and recovery codes.
+7. Administrators reset affected human credentials and rotate MCP service tokens. Users re-pair the browser extension and create new recovery codes.
 8. Verify public health, login, ACL, MCP permissions, entry counts, attachments, backup export/import, and audit records before reopening writes.
 
-Portable `.nedrabackup` files contain only entries visible to one account plus trash, history, attachments, folders, and settings. They do **not** contain users, roles, groups, grants, service accounts, factors, device registrations, or recovery state, so they are not a substitute for the full offline conversion.
+Portable `.nedrabackup` files contain only entries visible to one account plus trash, history, attachments, folders, and settings. They do **not** contain users, roles, groups, grants, service accounts, or recovery state, so they are not a substitute for the full offline conversion.
 
 Rollback means stopping Nedra 5 and restoring the old exact runtime together with its untouched pre-conversion snapshot. Never open a converted schema-10 vault with the old runtime, and never restore only one half of the pair.
+
+## Nedra 6 boundary and one-time conversion
+
+Nedra 6 removes hardware security keys and device unlock. Accounts unlock with the master password only, and SQLite schema `11` no longer has the tables `user_security_keys`, `user_device_unlock_policies`, `user_device_unlocks` and `user_native_device_unlocks`. The runtime refuses a schema-10 vault without modifying it and contains no migration code. Wrapped account keys of password-only accounts do not change, so vault format `3` stays.
+
+Convert a Nedra 5 vault once, offline. The converter refuses a vault in which any of the four tables has a row, because an enrolled factor cannot be rewrapped offline. In that case nothing is written; remove the factor in Nedra 5 first.
+
+1. Stop the backend: `docker compose -f docker-compose.prod.yml stop backend`.
+2. Create a checked snapshot with the Nedra 5 image. This snapshot and that exact image are the rollback pair. Keep both.
+
+   ```shell
+   NEDRA_VERSION=<5.x.y> docker compose -f docker-compose.prod.yml run --rm --no-deps \
+     backend nedra-admin snapshot
+   ```
+
+3. Convert a copy with the Nedra 6 image. Replace `<time>` with the snapshot name printed in step 2.
+
+   ```shell
+   docker compose -f docker-compose.prod.yml run --rm --no-deps -T backend python - \
+     /data/snapshots/vault-<time>.db /data/snapshots/vault-converted.db <<'PY'
+   import shutil
+   import sqlite3
+   import sys
+
+   source, target = sys.argv[1:]
+   tables = (
+       "user_security_keys",
+       "user_device_unlock_policies",
+       "user_device_unlocks",
+       "user_native_device_unlocks",
+   )
+   with sqlite3.connect(f"file:{source}?mode=ro", uri=True) as db:
+       if db.execute("PRAGMA user_version").fetchone()[0] != 10:
+           sys.exit("The snapshot is not schema 10. Nothing was written.")
+       for table in tables:
+           rows = db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+           if rows:
+               sys.exit(f"{table} has {rows} row(s). Nothing was written.")
+   shutil.copyfile(source, target)
+   db = sqlite3.connect(target, isolation_level=None)
+   db.execute("BEGIN IMMEDIATE")
+   for table in tables:
+       db.execute(f"DROP TABLE {table}")
+   db.execute("PRAGMA user_version=11")
+   db.execute("COMMIT")
+   db.close()
+   print("Converted:", target)
+   PY
+   ```
+
+4. Check the copy: `docker compose -f docker-compose.prod.yml run --rm --no-deps backend nedra-admin check /data/snapshots/vault-converted.db`.
+5. Replace the vault with the copy: `docker compose -f docker-compose.prod.yml run --rm --no-deps backend nedra-admin restore /data/snapshots/vault-converted.db`. The replaced vault stays under `/data/snapshots/replaced-<time>/`.
+6. Set `NEDRA_VERSION` to the Nedra 6 release and start the backend.
+7. Log in with each account and open one entry before reopening writes.
+
+Rollback means stopping Nedra 6 and restoring the step-2 snapshot together with the Nedra 5 image reference. Never open a converted vault with Nedra 5.
 
 ## Snapshots, backups, and recovery
 
@@ -84,7 +140,7 @@ Restore validates the candidate before replacement and keeps the displaced vault
 
 ## Supported format
 
-Nedra 5 creates and opens only SQLite application id `0x4E454452`, schema `10`, and vault format `3`. It does not migrate an older database on startup and does not expose historical `migrate-*` commands. An unknown application id, schema, vault format, backup header, or backup payload is refused before mutation.
+Nedra 6 creates and opens only SQLite application id `0x4E454452`, schema `11`, and vault format `3`. It does not migrate an older database on startup and does not expose historical `migrate-*` commands. An unknown application id, schema, vault format, backup header, or backup payload is refused before mutation.
 
 ## Failure handling
 

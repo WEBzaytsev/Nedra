@@ -17,7 +17,7 @@ dependencies = [
     "typer>=0.29.1",
     "httpx>=0.28.0",
     "mcp>=2.0.0,<3",
-    "fido2>=2.2.1",
+    "publicsuffixlist>=1.0.2",
 ]
 
 [dependency-groups]
