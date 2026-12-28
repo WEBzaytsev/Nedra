@@ -2,6 +2,14 @@
 
 This file records public Nedra releases.
 
+## [6.0.0] - 2026-12-28
+
+### Breaking: hardware security keys and device unlock removed
+
+- Removed voluntary security keys (WebAuthn/FIDO2, passkeys) and device unlock (Touch ID and other biometric unlock) from the server, web app, Desktop, CLI and browser extension. The master password, recovery and administrator-assisted access reset are the only ways to open a vault.
+- Removed the `WEBAUTHN_RP_IDS` and `NEDRA_SECURITY_KEY_RP_ID` settings and the native security-key and biometric dependencies.
+- Moved the database from schema 10 to schema 11, which drops the stored key and device-unlock data. There is no compatibility path: clients and servers older than 6.0.0 are not supported, and a schema 11 vault cannot be opened by 5.x.
+
 ## [5.0.8] - 2026-11-30
 
 - Kept frequent vault row actions stable from the first frame instead of adding them after layout measurement.
