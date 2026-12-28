@@ -16,6 +16,7 @@ from schemas import (
     DesktopConnectionStatus,
     DesktopTicket,
     DesktopTicketRequest,
+    SimpleDetailSchema,
     VaultLock,
 )
 from vault_sessions import DESKTOP_HANDOFF_TTL_MS
@@ -104,3 +105,12 @@ async def ticket_connection(
 ) -> DesktopTicket:
     ticket, grant = await crud.exchange_grant(body.connection_id, body.grant)
     return DesktopTicket(ticket=ticket, grant=grant)
+
+
+@router.post("/connections/revoke", response_model=SimpleDetailSchema)
+@limiter.limit(rate("60/hour"))
+async def revoke_connection(
+    request: Request, body: DesktopTicketRequest, crud: ConnectionsCRUDDep
+) -> SimpleDetailSchema:
+    await crud.revoke_grant(body.connection_id, body.grant)
+    return SimpleDetailSchema(detail="Connection revoked.")

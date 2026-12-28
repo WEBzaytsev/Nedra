@@ -93,7 +93,10 @@ class ConnectionsCRUD(BaseCRUD):
         await self.session.flush()
         return row, grant
 
-    async def exchange_grant(self, connection_id: str, grant: str) -> tuple[str, str]:
+    async def _verified(
+        self, connection_id: str, grant: str
+    ) -> tuple[ClientConnectionModel, bool]:
+        """Return the row and whether `grant` is the current (not previous) one."""
         row = await self.session.get(ClientConnectionModel, connection_id)
         if (
             row is None
@@ -115,6 +118,10 @@ class ConnectionsCRUD(BaseCRUD):
             await self.session.commit()
             self.vault_sessions.revoke_connection(row.id)
             raise ConnectionRevoked(_REVOKED)
+        return row, current
+
+    async def exchange_grant(self, connection_id: str, grant: str) -> tuple[str, str]:
+        row, current = await self._verified(connection_id, grant)
         fresh = secrets.token_urlsafe(TOKEN_BYTES)
         row.grant_prev_digest = row.grant_digest if current else None
         row.grant_digest = _digest(fresh)
@@ -195,6 +202,10 @@ class ConnectionsCRUD(BaseCRUD):
 
     async def revoke(self, user_id: int, connection_id: str) -> None:
         self._revoke(await self._owned(user_id, connection_id))
+
+    async def revoke_grant(self, connection_id: str, grant: str) -> None:
+        row, _ = await self._verified(connection_id, grant)
+        self._revoke(row)
 
     async def revoke_all(self, user_id: int, *, keep: str | None = None) -> None:
         rows = await self.session.scalars(

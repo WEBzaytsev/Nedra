@@ -251,6 +251,27 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
             rows = (await session.scalars(select(ClientConnectionModel))).all()
         self.assertEqual([row.id for row in rows], [fresh])
 
+    async def test_forget_by_grant_revokes_without_rotating(self) -> None:
+        connection_id, first = await self.desktop(self.admin_id)
+        _, second = await self.exchange(connection_id, first)
+        ticket, _ = await self.exchange(connection_id, second)
+        token = await self.login("admin", self.admin_password, ticket)
+        assert token is not None
+        async with self.database.transaction() as session:
+            # `second` is the previous grant: still accepted.
+            await ConnectionsCRUD(session, self.sessions).revoke_grant(
+                connection_id, second
+            )
+        self.assertIsNotNone((await self.row(connection_id)).revoked_at)
+        with self.assertRaises(SessionRequired):
+            self.sessions.resolve(token)
+        for grant in (second, "x" * 43):
+            async with self.database.transaction() as session:
+                with self.assertRaises(ConnectionRevoked):
+                    await ConnectionsCRUD(session, self.sessions).revoke_grant(
+                        connection_id, grant
+                    )
+
     async def test_revoke_ends_a_live_session_at_once(self) -> None:
         connection_id, grant = await self.desktop(self.admin_id)
         ticket, _ = await self.exchange(connection_id, grant)
