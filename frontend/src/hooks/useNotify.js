@@ -1,5 +1,7 @@
 import { useCallback } from "react";
-import { useLayoutContext, useToaster } from "@gravity-ui/uikit";
+import { useToaster } from "@gravity-ui/uikit";
+
+import useShell from "./useShell";
 
 let notificationId = 0;
 let mobileFeedbackTimer;
@@ -9,8 +11,7 @@ const DEFAULT_AUTO_HIDING = 5000;
 
 export const useNotify = () => {
   const { add, update, has, remove } = useToaster();
-  const { isMediaActive } = useLayoutContext();
-  const phone = !isMediaActive("s");
+  const { compact: phone } = useShell();
 
   const notify = useCallback(
     (content, { name: requestedName, autoHiding = DEFAULT_AUTO_HIDING, ...options } = {}) => {
@@ -20,6 +21,7 @@ export const useNotify = () => {
         (mobileFeedback ? MOBILE_FEEDBACK_NAME : `nedra-notification-${++notificationId}`);
       const notification = {
         ...options,
+        actions: options.actions,
         name,
         content,
         autoHiding: mobileFeedback ? false : autoHiding,

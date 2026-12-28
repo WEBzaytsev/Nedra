@@ -4,10 +4,12 @@ import { settings as dateSettings, dateTime } from "@gravity-ui/date-utils";
 import { Flex, MobileContext, Text } from "@gravity-ui/uikit";
 import { useTranslation } from "react-i18next";
 
+import useShell from "../../hooks/useShell";
 import { LOCAL_EXPIRY_FORMAT, parseLocalExpiry } from "../../lib/accessExpiry";
 
 const ExpiryField = ({ value, onUpdate, disabled, invalid }) => {
   const { t, i18n } = useTranslation();
+  const { size } = useShell();
   const inputId = useId();
   const hintId = useId();
   const mobileContext = useContext(MobileContext);
@@ -23,7 +25,7 @@ const ExpiryField = ({ value, onUpdate, disabled, invalid }) => {
       <MobileContext.Provider value={datePickerContext}>
         <DatePicker
           id={inputId}
-          size="xl"
+          size={size}
           format={language === "ru" ? "DD.MM.YYYY HH:mm" : "MM/DD/YYYY HH:mm"}
           value={value ? parseLocalExpiry(value) : null}
           minValue={dateTime({ timeZone }).startOf("minute").add(1, "minute")}

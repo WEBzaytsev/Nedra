@@ -1,37 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  BrowserRouter as Router,
-  Navigate,
-  Route,
-  Routes,
-  useLocation,
-  useNavigate,
-} from "react-router-dom";
+import { BrowserRouter as Router, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { useStoreActions } from "easy-peasy";
-import {
-  Box,
-  Button,
-  Container,
-  Flex,
-  Text,
-  ToasterComponent,
-  useLayoutContext,
-} from "@gravity-ui/uikit";
+import { Box, Button, Container, Flex, Text, ToasterComponent } from "@gravity-ui/uikit";
 
 import DesktopGate from "./platform/DesktopGate";
 import { IS_DESKTOP } from "./platform";
 import apiClient from "./api/client";
-import PasswordChangeDialog from "./components/PasswordChangeDialog";
 import PairingDialog from "./components/extension/PairingDialog";
-import TopMenu from "./components/TopMenu";
+import Page from "./components/layout/Page";
+import Navigation from "./components/Navigation";
+import MasterPasswordForm from "./components/settings/MasterPasswordForm";
 import { ColorModeProvider } from "./hooks/useColorMode";
 import useAutoLogout from "./hooks/useAutoLogout";
 import routes from "./routes";
 import { getCurrentUser, isAuth, setCurrentUser } from "./utils";
 import { setMenuUnlocked } from "./platform/menu";
-import { VaultViewContext } from "./hooks/VaultViewContext";
-import { MobileTaskActionsContext } from "./hooks/MobileTaskActionsContext";
+import { DockContext } from "./hooks/DockContext";
+import { useNotify } from "./hooks/useNotify";
+import useShell from "./hooks/useShell";
+import { WorkspaceContext, createWorkspace } from "./hooks/WorkspaceContext";
+import { endSession } from "./api/session";
 import { captureHandoff, clearHandoff, deliverToken, pendingHandoff } from "./lib/extensionHandoff";
 
 const ExtensionHandoff = ({ handoff, onLeave }) => {
@@ -118,38 +107,68 @@ const ExtensionHandoff = ({ handoff, onLeave }) => {
   );
 };
 
+const RequiredPasswordChange = ({ onChanged }) => {
+  const { t } = useTranslation();
+  const { size } = useShell();
+  return (
+    <Page
+      title={t("auth.changeTemporaryPassword")}
+      actions={
+        <Button size={size} view="flat-secondary" onClick={() => endSession()}>
+          {t("auth.logOut")}
+        </Button>
+      }
+    >
+      <Text color="secondary">{t("auth.passwordChangeRequired")}</Text>
+      <MasterPasswordForm onChanged={onChanged} />
+    </Page>
+  );
+};
+
+const useVaultData = (enabled) => {
+  const { notify } = useNotify();
+  const { get, getTrash, getDamaged } = useStoreActions((actions) => actions.nedraModels.passwords);
+  const getFolders = useStoreActions((actions) => actions.nedraModels.access.getFolders);
+  const getSettings = useStoreActions((actions) => actions.nedraModels.settings.get);
+  useEffect(() => {
+    if (!enabled) return;
+    const report = (error) => notify(error.message, { theme: "danger" });
+    getSettings();
+    get();
+    getDamaged();
+    getTrash().catch(report);
+    getFolders().catch(report);
+  }, [enabled, get, getTrash, getDamaged, getFolders, getSettings, notify]);
+};
+
 const AppContent = () => {
   useAutoLogout();
 
   const authed = isAuth();
   const navigate = useNavigate();
+  const { compact, sidebar } = useShell();
+  const main = useRef(null);
   const workspace = useRef(null);
+  workspace.current ??= createWorkspace();
   const [handoff, setHandoff] = useState(() => captureHandoff() ?? pendingHandoff());
   const leaveHandoff = () => {
     clearHandoff();
     setHandoff(null);
     navigate("/passwords", { replace: true });
-    window.requestAnimationFrame(() => workspace.current?.focus());
+    window.requestAnimationFrame(() => main.current?.focus());
   };
-  const vaultView = useRef({});
-  useEffect(() => {
-    setMenuUnlocked(authed);
-  }, [authed]);
-  useEffect(() => {
-    if (!authed) vaultView.current = {};
-  }, [authed]);
-  const location = useLocation();
-  const { isMediaActive } = useLayoutContext();
-  const desktopShell = isMediaActive("l");
-  const phone = !isMediaActive("s");
-  const vaultRoute = location.pathname === "/passwords";
   const [currentUser, setUser] = useState(getCurrentUser);
   const passwordChangeRequired = Boolean(currentUser?.must_change_password);
-  const getSettings = useStoreActions((actions) => actions.nedraModels.settings.get);
+  const ready = authed && !passwordChangeRequired;
+  useVaultData(ready);
 
   useEffect(() => {
-    if (!authed || passwordChangeRequired) return;
-    getSettings();
+    setMenuUnlocked(authed);
+    if (!authed) workspace.current = createWorkspace();
+  }, [authed]);
+
+  useEffect(() => {
+    if (!ready) return;
     apiClient
       .get("/auth/me")
       .then(({ data }) => {
@@ -157,7 +176,7 @@ const AppContent = () => {
         setUser(data);
       })
       .catch(() => {});
-  }, [authed, passwordChangeRequired, getSettings]);
+  }, [ready]);
 
   const appRoutes = (
     <Routes>
@@ -169,62 +188,40 @@ const AppContent = () => {
   );
 
   if (!authed) return appRoutes;
+  if (passwordChangeRequired) return <RequiredPasswordChange onChanged={setUser} />;
   if (handoff) return <ExtensionHandoff handoff={handoff} onLeave={leaveHandoff} />;
 
   return (
-    <VaultViewContext.Provider value={vaultView}>
+    <WorkspaceContext.Provider value={workspace}>
       <Flex
-        minHeight={phone ? "100%" : "100dvh"}
-        height={desktopShell ? "100dvh" : undefined}
-        overflow={desktopShell ? "hidden" : undefined}
-        direction={{ xs: "column", l: "row" }}
+        direction={sidebar ? "row" : "column"}
+        height={compact ? undefined : "100dvh"}
+        overflow={compact ? undefined : "hidden"}
       >
-        <TopMenu />
+        <Navigation />
         <Box
           as="main"
-          ref={workspace}
+          ref={main}
           tabIndex={-1}
           flexGrow={1}
           minWidth="0"
-          height={desktopShell ? "100%" : undefined}
-          overflow={desktopShell ? (vaultRoute ? "hidden" : "auto") : undefined}
+          minHeight="0"
+          style={{ outline: 0 }}
         >
-          <Container
-            paddingBlock={{ xs: "spacing-3", s: "spacing-6" }}
-            gutters={{ xs: "spacing-3", m: "spacing-6" }}
-          >
-            {!passwordChangeRequired && appRoutes}
-            {!desktopShell && (
-              <PasswordChangeDialog
-                open={passwordChangeRequired}
-                required
-                onClose={() => {}}
-                onChanged={setUser}
-              />
-            )}
-          </Container>
+          {appRoutes}
         </Box>
-        {desktopShell && (
-          <PasswordChangeDialog
-            open={passwordChangeRequired}
-            required
-            onClose={() => {}}
-            onChanged={setUser}
-          />
-        )}
       </Flex>
-    </VaultViewContext.Provider>
+    </WorkspaceContext.Provider>
   );
 };
 
 const AppFrame = () => {
-  const { isMediaActive } = useLayoutContext();
-  const phone = !isMediaActive("s");
-  const [actionsTarget, setActionsTarget] = useState(null);
+  const { compact } = useShell();
+  const [dock, setDock] = useState(null);
   const [viewportHeight, setViewportHeight] = useState();
   useEffect(() => {
     const viewport = window.visualViewport;
-    if (!phone || !viewport) return undefined;
+    if (!compact || !viewport) return undefined;
 
     const resize = () =>
       setViewportHeight(
@@ -237,26 +234,26 @@ const AppFrame = () => {
       viewport.removeEventListener("resize", resize);
       viewport.removeEventListener("scroll", resize);
     };
-  }, [phone]);
+  }, [compact]);
   return (
-    <MobileTaskActionsContext.Provider value={actionsTarget}>
+    <DockContext.Provider value={dock}>
       <Flex
         direction="column"
-        height={phone ? (viewportHeight ?? "100dvh") : undefined}
-        overflow={phone ? "hidden" : undefined}
+        height={compact ? (viewportHeight ?? "100dvh") : undefined}
+        overflow={compact ? "hidden" : undefined}
       >
         <Box
           flexGrow={1}
           minHeight="0"
-          overflow={phone ? "auto" : undefined}
-          qa={phone ? "page-scroll" : undefined}
+          overflow={compact ? "auto" : undefined}
+          qa={compact ? "page-scroll" : undefined}
         >
           <DesktopGate>
             <AppContent />
             {IS_DESKTOP && <PairingDialog />}
           </DesktopGate>
         </Box>
-        {phone ? (
+        {compact ? (
           <Box
             flexShrink={0}
             maxHeight="40dvh"
@@ -270,9 +267,9 @@ const AppFrame = () => {
         ) : (
           <ToasterComponent />
         )}
-        {phone && <Box ref={setActionsTarget} flexShrink={0} />}
+        {compact && <footer ref={setDock} className="nedra-dock" />}
       </Flex>
-    </MobileTaskActionsContext.Provider>
+    </DockContext.Provider>
   );
 };
 

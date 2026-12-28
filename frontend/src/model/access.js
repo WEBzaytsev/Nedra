@@ -15,10 +15,12 @@ const request = async (operation, fallback) => {
 
 const Access = {
   folders: [],
+  foldersLoaded: false,
   groups: [],
 
   setFolders: action((state, folders) => {
     state.folders = folders;
+    state.foldersLoaded = true;
   }),
   setGroups: action((state, groups) => {
     state.groups = groups;

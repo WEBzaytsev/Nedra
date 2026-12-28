@@ -39,7 +39,7 @@ make desktop-setup
 make desktop-dev
 make desktop-check
 make check
-cd frontend && npm run test:desktop-mode && npm run build:desktop
+cd frontend && npm test && npm run build:desktop
 cd ../desktop/src-tauri && cargo test --locked -p nedra-desktop
 ```
 
