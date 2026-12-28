@@ -186,6 +186,17 @@ pub fn run() {
         }
         if let RunEvent::WindowEvent {
             label,
+            event: tauri::WindowEvent::CloseRequested { api, .. },
+            ..
+        } = &event
+        {
+            if label == "server" {
+                api.prevent_close();
+                server::server_close_requested(handle);
+            }
+        }
+        if let RunEvent::WindowEvent {
+            label,
             event: tauri::WindowEvent::Destroyed,
             ..
         } = &event
