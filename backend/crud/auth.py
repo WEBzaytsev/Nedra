@@ -310,7 +310,7 @@ class AuthCRUD(BaseCRUD):
         return self._open_session(user, key)
 
     async def login(
-        self, username: str, password: str, ticket: str | None = None
+        self, username: str, password: str, window: str | None = None
     ) -> AuthResponse:
         user = await self.session.scalar(
             select(UserModel).where(
@@ -348,8 +348,8 @@ class AuthCRUD(BaseCRUD):
         if not key.matches(canonical.key_check):
             raise InvalidRequest(_DAMAGED)
         connection_id = None
-        if ticket is not None:
-            connection_id = self.vault_sessions.redeem_ticket(ticket, current.id)
+        if window is not None:
+            connection_id = self.vault_sessions.window_connection(window, current.id)
             if connection_id is None or not await ConnectionsCRUD(
                 self.session, self.vault_sessions
             ).touch(connection_id):

@@ -130,6 +130,12 @@ class ConnectionsCRUD(BaseCRUD):
         ticket = self.vault_sessions.issue_ticket(row.id, row.user_id)
         return ticket, fresh
 
+    def open_window(self, ticket: str) -> str:
+        window = self.vault_sessions.open_window(ticket)
+        if window is None:
+            raise ConnectionRevoked(_REVOKED)
+        return window
+
     async def touch(self, connection_id: str) -> bool:
         result = await self.session.execute(
             update(ClientConnectionModel)

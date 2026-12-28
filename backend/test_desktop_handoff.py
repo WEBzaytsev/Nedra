@@ -107,27 +107,43 @@ class DesktopHandoffTests(unittest.TestCase):
             sessions.poll_desktop_handoff(request, secret, verifier)[0], "expired"
         )
 
-    def test_ticket_is_single_use_for_its_owner_and_lasts_60_seconds(self) -> None:
+    def test_ticket_is_single_use_and_lasts_60_seconds(self) -> None:
         sessions, clock, *_ = self.start()
         ticket = sessions.issue_ticket("c" * 22, 7)
-        self.assertIsNone(sessions.redeem_ticket(ticket, 8))
-        self.assertEqual(sessions.redeem_ticket(ticket, 7), "c" * 22)
-        self.assertIsNone(sessions.redeem_ticket(ticket, 7))
+        self.assertIsNotNone(sessions.open_window(ticket))
+        self.assertIsNone(sessions.open_window(ticket))
         late = sessions.issue_ticket("c" * 22, 7)
         clock.advance(61)
-        self.assertIsNone(sessions.redeem_ticket(late, 7))
+        self.assertIsNone(sessions.open_window(late))
 
-    def test_revoke_connection_ends_sessions_and_tickets(self) -> None:
+    def test_window_key_outlives_the_ticket_and_belongs_to_its_owner(self) -> None:
+        sessions, clock, *_ = self.start()
+        key = sessions.open_window(sessions.issue_ticket("c" * 22, 7))
+        assert key is not None
+        clock.advance(3600)
+        self.assertEqual(sessions.window_connection(key, 7), "c" * 22)
+        self.assertIsNone(sessions.window_connection(key, 8))
+        newer = sessions.open_window(sessions.issue_ticket("c" * 22, 7))
+        assert newer is not None
+        with self.assertRaises(ConnectionRevoked):
+            sessions.window_connection(key, 7)
+        sessions.window_connection(newer, 7)
+
+    def test_revoke_connection_ends_sessions_tickets_and_windows(self) -> None:
         sessions, *_ = self.start()
         key = VaultKey(os.urandom(32))
         bound = sessions.open(key, 7, None, "c" * 22)
         other = sessions.open(key, 7, None, "d" * 22)
         ticket = sessions.issue_ticket("c" * 22, 7)
+        window = sessions.open_window(sessions.issue_ticket("c" * 22, 7))
+        assert window is not None
         sessions.revoke_connection("c" * 22)
         with self.assertRaises(SessionRequired):
             sessions.resolve(bound)
         sessions.resolve(other)
-        self.assertIsNone(sessions.redeem_ticket(ticket, 7))
+        self.assertIsNone(sessions.open_window(ticket))
+        with self.assertRaises(ConnectionRevoked):
+            sessions.window_connection(window, 7)
 
 
 class ConnectionTests(unittest.IsolatedAsyncioTestCase):
@@ -139,7 +155,8 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.tmpdir.cleanup)
         self.database = Database(Path(self.tmpdir.name))
         await self.database.prepare()
-        self.sessions = VaultSessions(idle_timeout_ms=60_000)
+        self.clock = Clock()
+        self.sessions = VaultSessions(idle_timeout_ms=60_000, clock=self.clock)
         async with self.database.transaction() as session:
             auth = AuthCRUD(session, self.sessions)
             bootstrap = await auth.bootstrap("admin", self.admin_password)
@@ -172,12 +189,17 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
         async with self.database.transaction() as session:
             await ConnectionsCRUD(session, self.sessions).revoke(user_id, connection_id)
 
+    async def window(self, connection_id: str, grant: str) -> str:
+        ticket, _ = await self.exchange(connection_id, grant)
+        async with self.database.transaction() as session:
+            return ConnectionsCRUD(session, self.sessions).open_window(ticket)
+
     async def login(
-        self, username: str, password: str, ticket: str | None = None
+        self, username: str, password: str, window: str | None = None
     ) -> str | None:
         async with self.database.transaction() as session:
             response = await AuthCRUD(session, self.sessions).login(
-                username, password, ticket
+                username, password, window
             )
             return response.session_token
 
@@ -187,25 +209,40 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
         assert row is not None
         return row
 
-    async def test_ticket_login_binds_the_session_and_needs_the_owner(self) -> None:
+    async def test_window_login_binds_the_session_and_needs_the_owner(self) -> None:
         connection_id, grant = await self.desktop(self.admin_id)
-        ticket, _ = await self.exchange(connection_id, grant)
+        window = await self.window(connection_id, grant)
 
-        self.assertIsNone(await self.login("admin", "wrong-password", ticket))
+        self.assertIsNone(await self.login("admin", "wrong-password", window))
         self.assertIsNone(
-            await self.login("member", self.member_password, ticket),
-            "another user's name must not use the ticket",
+            await self.login("member", self.member_password, window),
+            "another user's name must not use the window key",
         )
-        self.assertIsNone(await self.login("nobody", "x", ticket))
-
-        token = await self.login("admin", self.admin_password, ticket)
-        assert token is not None
-        self.assertEqual(self.sessions.connection_id(token), connection_id)
-        self.assertIsNone(await self.login("admin", self.admin_password, ticket))
+        self.assertIsNone(await self.login("nobody", "x", window))
 
         plain = await self.login("admin", self.admin_password)
         assert plain is not None
         self.assertIsNone(self.sessions.connection_id(plain))
+
+    async def test_every_sign_in_of_a_window_is_bound(self) -> None:
+        connection_id, grant = await self.desktop(self.admin_id)
+        window = await self.window(connection_id, grant)
+        self.clock.advance(300)  # the form stood far longer than the ticket lives
+        self.assertIsNone(await self.login("admin", "wrong-password", window))
+
+        first = await self.login("admin", self.admin_password, window)
+        assert first is not None
+        self.assertEqual(self.sessions.connection_id(first), connection_id)
+        self.sessions.revoke(first)  # lock
+        second = await self.login("admin", self.admin_password, window)
+        assert second is not None
+        self.assertEqual(self.sessions.connection_id(second), connection_id)
+
+        await self.revoke(self.admin_id, connection_id)
+        with self.assertRaises(SessionRequired):
+            self.sessions.resolve(second)
+        with self.assertRaises(ConnectionRevoked):
+            await self.login("admin", self.admin_password, window)
 
     async def test_grant_rotates_and_reuse_revokes(self) -> None:
         connection_id, first = await self.desktop(self.admin_id)
@@ -254,8 +291,8 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
     async def test_forget_by_grant_revokes_without_rotating(self) -> None:
         connection_id, first = await self.desktop(self.admin_id)
         _, second = await self.exchange(connection_id, first)
-        ticket, _ = await self.exchange(connection_id, second)
-        token = await self.login("admin", self.admin_password, ticket)
+        window = await self.window(connection_id, second)
+        token = await self.login("admin", self.admin_password, window)
         assert token is not None
         async with self.database.transaction() as session:
             # `second` is the previous grant: still accepted.
@@ -274,8 +311,8 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_revoke_ends_a_live_session_at_once(self) -> None:
         connection_id, grant = await self.desktop(self.admin_id)
-        ticket, _ = await self.exchange(connection_id, grant)
-        token = await self.login("admin", self.admin_password, ticket)
+        window = await self.window(connection_id, grant)
+        token = await self.login("admin", self.admin_password, window)
         assert token is not None
         self.sessions.resolve(token)
         await self.revoke(self.admin_id, connection_id)

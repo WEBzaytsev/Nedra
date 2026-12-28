@@ -21,7 +21,7 @@ import BrandMark from "../components/BrandMark";
 import PasswordField from "../components/PasswordField";
 import ThemeToggle from "../components/ThemeToggle";
 import { getMasterPasswordStrength } from "../lib/passwordStrength";
-import { DESKTOP_TICKET, LOGOUT_NOTICE } from "../utils";
+import { DESKTOP_WINDOW, LOGOUT_NOTICE } from "../utils";
 import { IS_DESKTOP } from "../platform";
 
 const LoginPage = () => {
@@ -86,7 +86,7 @@ const LoginPage = () => {
       endpoint: "/auth/login",
       username,
       password: value,
-      ticket: sessionStorage.getItem(DESKTOP_TICKET),
+      window: sessionStorage.getItem(DESKTOP_WINDOW),
       returnTo: state?.returnTo,
     });
   };

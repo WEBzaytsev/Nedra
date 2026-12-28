@@ -127,7 +127,7 @@ class AuthPayload(BaseModel):
 
 
 class LoginPayload(AuthPayload):
-    ticket: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")] | None = (
+    window: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")] | None = (
         None
     )
 
@@ -583,6 +583,16 @@ class DesktopTicketRequest(BaseModel):
 class DesktopTicket(BaseModel):
     ticket: str
     grant: str
+
+
+class DesktopWindowRequest(BaseModel):
+    ticket: _Secret
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class DesktopWindow(BaseModel):
+    window: str
 
 
 class ConnectionRename(BaseModel):

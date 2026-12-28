@@ -111,6 +111,8 @@ struct Grant {
 
 const KEYRING_SERVICE: &str = "nedra-desktop";
 const REVOKED: &str = "Desktop access was revoked";
+// The frontend maps this token to the "server address changed" message.
+const ADDRESS_CHANGED: &str = "address_changed";
 // Locks the server window's vault session before the window goes away.
 const LOCK_SERVER_SESSION: &str = "fetch('/api/master_password/lock',{method:'POST',keepalive:true,headers:{'x-nedra-session':sessionStorage.getItem('nedraSession')??''}}).catch(()=>{})";
 
@@ -523,7 +525,7 @@ async fn sign_in_ticket(
         }))
         .send()
         .await
-        .map_err(|_| "The server is unreachable or its certificate is invalid")?;
+        .map_err(|_| ADDRESS_CHANGED)?;
     if response.status() == reqwest::StatusCode::UNAUTHORIZED {
         wipe_grant(target).await;
         return Err(REVOKED.into());

@@ -4,7 +4,7 @@ import { enterVault } from "../platform";
 import apiClient from "../api/client";
 import { errorDetail } from "../lib/http";
 import i18n from "../i18n";
-import { DESKTOP_TICKET, setCurrentUser, setSessionToken } from "../utils";
+import { setCurrentUser, setSessionToken } from "../utils";
 
 const MasterPassword = {
   initialized: null,
@@ -46,19 +46,18 @@ const MasterPassword = {
     }
   }),
 
-  authenticate: thunk(async (actions, { endpoint, username, password, ticket, returnTo }) => {
+  authenticate: thunk(async (actions, { endpoint, username, password, window, returnTo }) => {
     actions.setError(null);
     actions.setLoading(true);
     try {
       const { data } = await apiClient.post(
         endpoint,
-        ticket ? { username, password, ticket } : { username, password }
+        window ? { username, password, window } : { username, password }
       );
       if (!data.valid || !data.session_token || !data.user) {
         actions.setError(i18n.t("errors.invalidCredentials"));
         return;
       }
-      sessionStorage.removeItem(DESKTOP_TICKET);
       setSessionToken(data.session_token);
       setCurrentUser(data.user);
       actions.setValue("");
