@@ -33,6 +33,7 @@ export default function DesktopGate({ children }) {
   const [saved, setSaved] = useState(false);
   const [forgetting, setForgetting] = useState(false);
   const [matchCode, setMatchCode] = useState("");
+  const [remembered, setRemembered] = useState(true);
   const headingRef = useRef(null);
   const addressRef = useRef(null);
   const screenRef = useRef("loading");
@@ -76,6 +77,7 @@ export default function DesktopGate({ children }) {
       originRef.current = new URL(value.trim()).origin;
       setInvalid(false);
       setServerState("opening");
+      setRemembered(true);
       show("server");
       clearSession();
       clearClipboard();
@@ -127,6 +129,7 @@ export default function DesktopGate({ children }) {
       originRef.current = "";
       setAddress("");
       setSaved(false);
+      setRemembered(true);
       setServerState("idle");
     } catch {
       if (current(id)) setError("forgetFailed");
@@ -185,6 +188,7 @@ export default function DesktopGate({ children }) {
       if (operation.current.busy === "disconnect" && payload.state !== "closed") return;
       setServerState(payload.state);
       setMatchCode(payload.state === "opening" ? (payload.code ?? "") : "");
+      if (payload.state === "open") setRemembered(payload.remembered !== false);
       if (payload.state === "closed" || payload.state === "failed") {
         if (operation.current.busy === "connect") {
           operation.current.id += 1;
@@ -332,6 +336,11 @@ export default function DesktopGate({ children }) {
         {error && (
           <Box role="alert">
             <Alert theme="danger" message={t(`desktopGate.${error}`)} />
+          </Box>
+        )}
+        {screen === "server" && !remembered && serverState !== "failed" && (
+          <Box role="status">
+            <Alert theme="info" message={t("desktopGate.notRemembered")} />
           </Box>
         )}
         {screen === "choose" && (

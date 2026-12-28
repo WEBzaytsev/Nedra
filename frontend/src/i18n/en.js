@@ -893,6 +893,8 @@ en.desktopGate = {
   matchCode: "Match code: compare it with the one in your browser",
   denied: "The request was declined in the browser. Retry to ask again.",
   expired: "The approval request expired. Retry to ask again.",
+  notRemembered:
+    "This device has no secure credential store, so the connection will not be remembered. Each launch asks you to approve it again in your browser.",
   connecting: "Connecting to server…",
   windowOpen: "Server window is open",
   closed: "Server window is closed",
