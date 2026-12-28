@@ -2,7 +2,16 @@
 
 This file records public Nedra releases.
 
-## [6.0.1] - 2026-12-29
+## [6.1.0] - 2026-12-29
+
+### Entries
+
+- With no entry open, the list takes the full width and shows login, site, folder and date of change. The password check also shows the issue.
+- An open entry fills the pane: sign-in data on one side, folder, access, tags and history on the other. Access shows everyone who can see the entry, directly or through its folder.
+- Access management and password history open beside the entry instead of replacing it.
+- Access can be granted while creating an entry. The form also shows who gets the entry through the chosen folder.
+
+### Fixed
 
 - Signing in after a lock returns to the folder, favorites, password check, trash, group or settings section that was open. In 6.0.0 it opened **All entries** instead.
 - A revoked browser extension can connect again with the username and master password. In 6.0.0 that browser was refused for 30 days.

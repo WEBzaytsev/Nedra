@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Folder, Gear, Magnifier, Plus, Sliders, TrashBin } from "@gravity-ui/icons";
 import {
   Alert,
@@ -20,7 +20,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import ConfirmDialog from "../components/ConfirmDialog";
 import { Failure, Loading } from "../components/layout/State";
-import EntryList from "../components/vault/EntryList";
+import EntryList, { ListHeader } from "../components/vault/EntryList";
 import { FolderItems } from "../components/vault/EntryMenu";
 import EntryPane from "../components/vault/EntryPane";
 import useEntryActions from "../hooks/useEntryActions";
@@ -33,6 +33,14 @@ import { ENTRY_FILTERS, ENTRY_SORTS, matchesSearch } from "../lib/entryFilters";
 import { canActOnEntry } from "../lib/entrySelection";
 import { getPageScrollTarget, getPageScrollTop } from "../lib/pageScroll";
 import { analyzeVault } from "../lib/vaultHealth";
+
+const siteName = (url) => {
+  try {
+    return new URL(url.includes("://") ? url : `https://${url}`).host;
+  } catch {
+    return url;
+  }
+};
 
 const DamageNotice = () => {
   const { t } = useTranslation();
@@ -180,10 +188,10 @@ const SelectionBar = ({ entries, selected, onChange }) => {
 };
 
 const EntriesPage = ({ place }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { id: folderId } = useParams();
-  const { compact, size } = useShell();
+  const { compact, sidebar, size } = useShell();
   const pane = useEntryPane();
   const actions = useEntryActions();
   const workspace = useContext(WorkspaceContext);
@@ -217,6 +225,17 @@ const EntriesPage = ({ place }) => {
     getPageScrollTarget().scrollTo(0, listScroll.current);
     return undefined;
   }, [compact, paneOpen]);
+
+  // Opening an entry narrows the rows and changes their height: keep the entry in view.
+  const list = useRef(null);
+  const lastEntry = useRef(null);
+  useLayoutEffect(() => {
+    if (pane.entry) lastEntry.current = pane.entry;
+    if (compact || !lastEntry.current) return;
+    list.current
+      ?.querySelector(`[data-entry="${CSS.escape(lastEntry.current)}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [compact, paneOpen, pane.entry]);
 
   const folder =
     place === "folder" ? folders.find((item) => String(item.id) === folderId) : undefined;
@@ -252,6 +271,31 @@ const EntriesPage = ({ place }) => {
       ),
     [findings, t]
   );
+  // Without an open entry the list takes the whole width and shows more about each entry.
+  const wide = !compact && !paneOpen;
+  const columns = useMemo(() => {
+    if (!wide) return undefined;
+    const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium" });
+    return [
+      place === "check" && {
+        key: "reason",
+        labelKey: "check.reason",
+        value: (entry) => reasons.get(entry.id),
+      },
+      { key: "username", labelKey: "entry.labels.username", value: (entry) => entry.username },
+      { key: "url", labelKey: "entry.labels.website", value: (entry) => siteName(entry.url) },
+      place !== "folder" && {
+        key: "folder",
+        labelKey: "common.fields.folder",
+        value: (entry) => entry.folder,
+      },
+      sidebar && {
+        key: "updated",
+        labelKey: "vault.columns.updated",
+        value: (entry) => date.format(new Date(entry.updated)),
+      },
+    ].filter(Boolean);
+  }, [wide, sidebar, place, reasons, i18n.resolvedLanguage]);
   const [listActions] = useState(() => ({}));
   listActions.open = (id) => {
     if (compact) listScroll.current = getPageScrollTop();
@@ -307,12 +351,12 @@ const EntriesPage = ({ place }) => {
     };
   };
 
-  const list = (
+  const listPane = (
     <Flex
       direction="column"
       flexShrink={0}
       minWidth="0"
-      width={compact ? "100%" : "clamp(300px, 38%, 440px)"}
+      width={paneOpen && !compact ? "clamp(300px, 30%, 480px)" : "100%"}
       height={compact ? undefined : "100%"}
       hidden={compact && paneOpen}
       style={compact && paneOpen ? { display: "none" } : undefined}
@@ -358,7 +402,7 @@ const EntriesPage = ({ place }) => {
           <SelectionBar entries={entries} selected={selected} onChange={setSelection} />
         ) : (
           inPlace.length > 0 && (
-            <Flex gap="spacing-2" minWidth="0">
+            <Flex gap="spacing-2" minWidth="0" maxWidth={wide ? "640px" : undefined}>
               <TextInput
                 size={size}
                 type="search"
@@ -393,11 +437,17 @@ const EntriesPage = ({ place }) => {
         )}
       </Flex>
       <Box
+        ref={list}
         flexGrow={1}
         minHeight="0"
         overflow={compact ? undefined : "auto"}
         paddingInline="spacing-2"
         paddingBlockEnd="spacing-4"
+        style={{
+          scrollPaddingBlock: "40px 24px",
+          // Notifications must not cover the buttons of the last rows for good.
+          paddingBlockEnd: wide ? 128 : undefined,
+        }}
       >
         {!loaded ? (
           error ? (
@@ -406,16 +456,20 @@ const EntriesPage = ({ place }) => {
             <Loading />
           )
         ) : entries.length ? (
-          <EntryList
-            label={title}
-            entries={entries}
-            openId={pane.entry}
-            selection={selection}
-            onSelectionChange={setSelection}
-            onOpen={openEntry}
-            onCopy={copyEntry}
-            notes={place === "check" ? reasons : undefined}
-          />
+          <>
+            {columns && <ListHeader columns={columns} />}
+            <EntryList
+              label={title}
+              entries={entries}
+              openId={pane.entry}
+              selection={selection}
+              onSelectionChange={setSelection}
+              onOpen={openEntry}
+              onCopy={copyEntry}
+              notes={place === "check" ? reasons : undefined}
+              columns={columns}
+            />
+          </>
         ) : (
           <Flex justifyContent="center" paddingBlock="spacing-8">
             <PlaceholderContainer size="s" direction="column" align="center" {...empty()} />
@@ -447,28 +501,21 @@ const EntriesPage = ({ place }) => {
 
   return (
     <Flex height={compact ? undefined : "100%"} minWidth="0" onKeyDown={closeOnEscape}>
-      {list}
-      {!compact && <Divider orientation="vertical" />}
-      {paneOpen ? (
-        <Box
-          as="section"
-          aria-label={t("vault.browser.details")}
-          flexGrow={1}
-          minWidth="0"
-          height={compact ? undefined : "100%"}
-          overflow={compact ? undefined : "auto"}
-        >
-          <EntryPane folder={folder} findings={place === "check" ? findings : undefined} />
-        </Box>
-      ) : (
-        !compact &&
-        entries.length > 0 && (
-          <Flex flexGrow={1} alignItems="center" justifyContent="center" padding="spacing-6">
-            <Text color="secondary" style={{ textAlign: "center" }}>
-              {t(place === "check" ? "check.choose" : "vault.choose")}
-            </Text>
-          </Flex>
-        )
+      {listPane}
+      {paneOpen && (
+        <>
+          {!compact && <Divider orientation="vertical" />}
+          <Box
+            as="section"
+            aria-label={t("vault.browser.details")}
+            flexGrow={1}
+            minWidth="0"
+            height={compact ? undefined : "100%"}
+            overflow={compact ? undefined : "auto"}
+          >
+            <EntryPane folder={folder} findings={place === "check" ? findings : undefined} />
+          </Box>
+        </>
       )}
     </Flex>
   );

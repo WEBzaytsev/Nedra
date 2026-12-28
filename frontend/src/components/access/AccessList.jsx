@@ -18,18 +18,20 @@ const PermissionSelect = ({ value, onUpdate, disabled, label }) => {
   const { t } = useTranslation();
   const { size } = useShell();
   return (
-    <Select
-      size={size}
-      width={176}
-      aria-label={label}
-      value={[value]}
-      disabled={disabled}
-      options={[
-        { value: "read", content: t("sharing.read") },
-        { value: "write", content: t("sharing.readWrite") },
-      ]}
-      onUpdate={([next]) => next && next !== value && onUpdate(next)}
-    />
+    <div style={{ flex: "0 1 200px", minWidth: 0 }}>
+      <Select
+        size={size}
+        width="max"
+        aria-label={label}
+        value={[value]}
+        disabled={disabled}
+        options={[
+          { value: "read", content: t("sharing.read") },
+          { value: "write", content: t("sharing.readWrite") },
+        ]}
+        onUpdate={([next]) => next && next !== value && onUpdate(next)}
+      />
+    </div>
   );
 };
 
@@ -57,7 +59,7 @@ const AccessRow = ({ item, busy, onSave, onRevoke }) => {
             </Text>
           )}
         </Flex>
-        <Flex gap="spacing-1" alignItems="center">
+        <Flex gap="spacing-1" alignItems="center" minWidth="0" flexBasis="280px" flexShrink={1}>
           <PermissionSelect
             value={item.permission}
             label={`${t("sharing.permission")}: ${item.name}`}
@@ -109,7 +111,18 @@ const AccessRow = ({ item, busy, onSave, onRevoke }) => {
 
 // One access editor for entries, folders and a user's folders.
 // items: {key, name, hint?, permission, expiresAt, expired}; targets: {value, content}.
-const AccessList = ({ items, targets, targetLabel, emptyText, busy, onSave, onRevoke, onAdd }) => {
+// instant: choosing a target adds it at once with read access.
+const AccessList = ({
+  items,
+  targets,
+  targetLabel,
+  emptyText,
+  busy,
+  instant = false,
+  onSave,
+  onRevoke,
+  onAdd,
+}) => {
   const { t } = useTranslation();
   const { size } = useShell();
   const [target, setTarget] = useState("");
@@ -125,7 +138,7 @@ const AccessList = ({ items, targets, targetLabel, emptyText, busy, onSave, onRe
   return (
     <Flex direction="column" gap="spacing-5" minWidth="0">
       {items.length === 0 ? (
-        <Text color="secondary">{emptyText}</Text>
+        emptyText && <Text color="secondary">{emptyText}</Text>
       ) : (
         <Flex role="list" direction="column" gap="spacing-3" minWidth="0">
           {items.map((item) => (
@@ -146,37 +159,42 @@ const AccessList = ({ items, targets, targetLabel, emptyText, busy, onSave, onRe
                 value={target ? [target] : []}
                 options={targets}
                 disabled={busy}
-                onUpdate={([value = ""]) => setTarget(value)}
+                onUpdate={([value = ""]) =>
+                  instant ? onAdd(value, "read", null) : setTarget(value)
+                }
               />
             </Flex>
-            <PermissionSelect
-              value={permission}
-              label={t("sharing.permission")}
-              disabled={busy}
-              onUpdate={setPermission}
-            />
+            {!instant && (
+              <PermissionSelect
+                value={permission}
+                label={t("sharing.permission")}
+                disabled={busy}
+                onUpdate={setPermission}
+              />
+            )}
           </Flex>
           {expiry !== null && (
             <ExpiryField value={expiry} onUpdate={setExpiry} disabled={busy} invalid={invalid} />
           )}
-          <Flex gap="spacing-2" wrap="wrap">
-            <Button
-              size={size}
-              view="action"
-              disabled={!target || busy || invalid}
-              loading={busy}
-              onClick={add}
-            >
-              <Icon data={Plus} />
-              {t("access.grant")}
-            </Button>
-            {expiry === null && (
-              <Button size={size} view="flat-secondary" onClick={() => setExpiry("")}>
-                <Icon data={Calendar} />
-                {t("access.limit")}
+          {!instant && (
+            <Flex gap="spacing-2" wrap="wrap">
+              <Button
+                size={size}
+                disabled={!target || busy || invalid}
+                loading={busy}
+                onClick={add}
+              >
+                <Icon data={Plus} />
+                {t("access.grant")}
               </Button>
-            )}
-          </Flex>
+              {expiry === null && (
+                <Button size={size} view="flat-secondary" onClick={() => setExpiry("")}>
+                  <Icon data={Calendar} />
+                  {t("access.limit")}
+                </Button>
+              )}
+            </Flex>
+          )}
         </Flex>
       )}
     </Flex>

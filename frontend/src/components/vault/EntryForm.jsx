@@ -18,6 +18,8 @@ import { sameForm, toPayload } from "../../lib/entryForm";
 import { generatePassword } from "../../lib/passwordGenerator";
 import Dock from "../layout/Dock";
 import PasswordField from "../PasswordField";
+import { EntryColumns } from "./EntrySide";
+import NewEntryAccess from "./NewEntryAccess";
 import PasswordGenerator from "./PasswordGenerator";
 import StrengthBar from "./StrengthBar";
 
@@ -103,10 +105,7 @@ const EntryForm = ({
   const { size, compact } = useShell();
   const [form, setForm] = useState(initial);
   const [extras, setExtras] = useState(
-    () =>
-      new Set(
-        ["totp_secret", "description", "tags"].filter((field) => initial[field].trim() !== "")
-      )
+    () => new Set(["totp_secret", "description"].filter((field) => initial[field].trim() !== ""))
   );
   const [showPassword, setShowPassword] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -159,7 +158,7 @@ const EntryForm = ({
     setBusy(true);
     setSubmitError("");
     try {
-      await onSubmit(toPayload(form));
+      await onSubmit(toPayload(form), form.shares);
     } catch (error) {
       setSubmitError(error.message || t("errors.generic"));
       setBusy(false);
@@ -180,118 +179,10 @@ const EntryForm = ({
   const available = [
     !note && ["totp_secret", "entry.labels.twoFactor"],
     !note && ["description", "entry.labels.notes"],
-    ["tags", "common.fields.tags"],
   ].filter((extra) => extra && !extras.has(extra[0]));
 
-  return (
-    <Flex
-      as="form"
-      id={formId}
-      direction="column"
-      gap="spacing-5"
-      minWidth="0"
-      noValidate
-      onSubmit={submit}
-    >
-      {children}
-      {!saved && (
-        <SegmentedRadioGroup
-          size={size}
-          name="entry-kind"
-          aria-label={t("entry.labels.kind")}
-          value={form.kind}
-          onUpdate={(kind) => change({ kind })}
-          options={[
-            { value: "login", content: t("entry.kind.login") },
-            { value: "note", content: t("entry.kind.note") },
-          ]}
-        />
-      )}
-      <Labeled
-        label={t("common.fields.name")}
-        control={TextInput}
-        {...text("password_name")}
-        {...invalid(errors.name)}
-        controlRef={nameInput}
-        controlProps={{ maxLength: 255 }}
-      />
-      {note ? (
-        <Labeled
-          label={t("entry.labels.note")}
-          control={TextArea}
-          {...text("password_value")}
-          {...invalid(errors.value)}
-          controlRef={valueInput}
-          minRows={6}
-          maxRows={16}
-          autoComplete="off"
-          controlProps={{ spellCheck: false }}
-        />
-      ) : (
-        <>
-          <Labeled
-            label={t("entry.labels.username")}
-            control={TextInput}
-            {...text("username")}
-            autoComplete="off"
-            controlProps={PLAIN_TEXT}
-          />
-          <Flex direction="column" gap="spacing-2" minWidth="0">
-            <PasswordField
-              label={t("common.fields.password")}
-              size={size}
-              value={form.password_value}
-              onUpdate={(value) => {
-                change({ password_value: value });
-                setReplaced(null);
-              }}
-              {...invalid(errors.value)}
-              controlRef={valueInput}
-              autoComplete="new-password"
-              show={showPassword}
-              onToggleShow={() => setShowPassword(!showPassword)}
-              adornment={
-                <Button
-                  size={size}
-                  view="flat-secondary"
-                  selected={generating}
-                  aria-expanded={generating}
-                  title={t("entry.actions.generatePassword")}
-                  aria-label={t("entry.actions.generatePassword")}
-                  onClick={() => {
-                    if (!generating && !form.password_value) setPassword(generatePassword());
-                    setGenerating(!generating);
-                  }}
-                >
-                  <Icon data={MagicWand} />
-                </Button>
-              }
-            />
-            <StrengthBar password={form.password_value} />
-            {generating && (
-              <PasswordGenerator
-                onGenerate={setPassword}
-                onUndo={
-                  replaced === null
-                    ? undefined
-                    : () => {
-                        change({ password_value: replaced });
-                        setReplaced(null);
-                      }
-                }
-              />
-            )}
-          </Flex>
-          <Labeled
-            label={t("entry.labels.website")}
-            control={TextInput}
-            {...text("url")}
-            type="url"
-            placeholder="example.com"
-            controlProps={PLAIN_TEXT}
-          />
-        </>
-      )}
+  const side = (
+    <>
       <Flex direction="column" gap="spacing-1" minWidth="0">
         <Text>{t("common.fields.folder")}</Text>
         <Select
@@ -310,84 +201,213 @@ const EntryForm = ({
           }}
         />
       </Flex>
-      {!note && extras.has("totp_secret") && (
-        <PasswordField
-          label={t("entry.labels.twoFactorSecret")}
-          size={size}
-          value={form.totp_secret}
-          onUpdate={(value) => change({ totp_secret: value })}
-          autoComplete="off"
-          note={t("entry.help.twoFactor")}
-        />
+      {!saved && (
+        <Flex
+          direction="column"
+          gap="spacing-2"
+          minWidth="0"
+          role="group"
+          aria-label={t("access.title")}
+        >
+          <Text>{t("access.title")}</Text>
+          <NewEntryAccess
+            folderId={form.folder_id}
+            shares={form.shares}
+            onChange={(shares) => change({ shares })}
+            busy={busy}
+          />
+        </Flex>
       )}
-      {!note && extras.has("description") && (
+      <Labeled
+        label={t("common.fields.tags")}
+        control={TextInput}
+        {...text("tags")}
+        placeholder={t("entry.placeholders.tags")}
+      />
+    </>
+  );
+
+  return (
+    <Flex
+      as="form"
+      id={formId}
+      direction="column"
+      gap="spacing-5"
+      minWidth="0"
+      noValidate
+      onSubmit={submit}
+    >
+      {children}
+      <EntryColumns side={side}>
+        {!saved && (
+          <SegmentedRadioGroup
+            size={size}
+            name="entry-kind"
+            aria-label={t("entry.labels.kind")}
+            value={form.kind}
+            onUpdate={(kind) => change({ kind })}
+            options={[
+              { value: "login", content: t("entry.kind.login") },
+              { value: "note", content: t("entry.kind.note") },
+            ]}
+          />
+        )}
         <Labeled
-          label={t("entry.labels.notes")}
-          control={TextArea}
-          {...text("description")}
-          minRows={2}
-          maxRows={8}
-        />
-      )}
-      {extras.has("tags") && (
-        <Labeled
-          label={t("common.fields.tags")}
+          label={t("common.fields.name")}
           control={TextInput}
-          {...text("tags")}
-          placeholder={t("entry.placeholders.tags")}
+          {...text("password_name")}
+          {...invalid(errors.name)}
+          controlRef={nameInput}
+          controlProps={{ maxLength: 255 }}
         />
-      )}
-      {form.custom_fields.map((field, index) => (
-        <CustomField
-          key={index}
-          field={field}
-          onChange={(next) =>
-            setCustom(form.custom_fields.map((item, at) => (at === index ? next : item)))
-          }
-          onRemove={() => setCustom(form.custom_fields.filter((_, at) => at !== index))}
-        />
-      ))}
-      <Flex gap="spacing-2" wrap="wrap">
-        {available.map(([field, labelKey]) => (
+        {note ? (
+          <Labeled
+            label={t("entry.labels.note")}
+            control={TextArea}
+            {...text("password_value")}
+            {...invalid(errors.value)}
+            controlRef={valueInput}
+            minRows={6}
+            maxRows={16}
+            autoComplete="off"
+            controlProps={{ spellCheck: false }}
+          />
+        ) : (
+          <>
+            <Labeled
+              label={t("entry.labels.username")}
+              control={TextInput}
+              {...text("username")}
+              autoComplete="off"
+              controlProps={PLAIN_TEXT}
+            />
+            <Flex direction="column" gap="spacing-2" minWidth="0">
+              <PasswordField
+                label={t("common.fields.password")}
+                size={size}
+                value={form.password_value}
+                onUpdate={(value) => {
+                  change({ password_value: value });
+                  setReplaced(null);
+                }}
+                {...invalid(errors.value)}
+                controlRef={valueInput}
+                autoComplete="new-password"
+                show={showPassword}
+                onToggleShow={() => setShowPassword(!showPassword)}
+                adornment={
+                  <Button
+                    size={size}
+                    view="flat-secondary"
+                    selected={generating}
+                    aria-expanded={generating}
+                    title={t("entry.actions.generatePassword")}
+                    aria-label={t("entry.actions.generatePassword")}
+                    onClick={() => {
+                      if (!generating && !form.password_value) setPassword(generatePassword());
+                      setGenerating(!generating);
+                    }}
+                  >
+                    <Icon data={MagicWand} />
+                  </Button>
+                }
+              />
+              <StrengthBar password={form.password_value} />
+              {generating && (
+                <PasswordGenerator
+                  onGenerate={setPassword}
+                  onUndo={
+                    replaced === null
+                      ? undefined
+                      : () => {
+                          change({ password_value: replaced });
+                          setReplaced(null);
+                        }
+                  }
+                />
+              )}
+            </Flex>
+            <Labeled
+              label={t("entry.labels.website")}
+              control={TextInput}
+              {...text("url")}
+              type="url"
+              placeholder="example.com"
+              controlProps={PLAIN_TEXT}
+            />
+          </>
+        )}
+        {!note && extras.has("totp_secret") && (
+          <PasswordField
+            label={t("entry.labels.twoFactorSecret")}
+            size={size}
+            value={form.totp_secret}
+            onUpdate={(value) => change({ totp_secret: value })}
+            autoComplete="off"
+            note={t("entry.help.twoFactor")}
+          />
+        )}
+        {!note && extras.has("description") && (
+          <Labeled
+            label={t("entry.labels.notes")}
+            control={TextArea}
+            {...text("description")}
+            minRows={2}
+            maxRows={8}
+          />
+        )}
+        {form.custom_fields.map((field, index) => (
+          <CustomField
+            key={index}
+            field={field}
+            onChange={(next) =>
+              setCustom(form.custom_fields.map((item, at) => (at === index ? next : item)))
+            }
+            onRemove={() => setCustom(form.custom_fields.filter((_, at) => at !== index))}
+          />
+        ))}
+        <Flex gap="spacing-2" wrap="wrap">
+          {available.map(([field, labelKey]) => (
+            <Button
+              key={field}
+              size={size}
+              view="flat-secondary"
+              onClick={() => setExtras(new Set([...extras, field]))}
+            >
+              <Icon data={Plus} />
+              {t(labelKey)}
+            </Button>
+          ))}
           <Button
-            key={field}
             size={size}
             view="flat-secondary"
-            onClick={() => setExtras(new Set([...extras, field]))}
+            onClick={() =>
+              setCustom([...form.custom_fields, { label: "", value: "", hidden: false }])
+            }
           >
             <Icon data={Plus} />
-            {t(labelKey)}
+            {t("entry.actions.addField")}
           </Button>
-        ))}
-        <Button
-          size={size}
-          view="flat-secondary"
-          onClick={() =>
-            setCustom([...form.custom_fields, { label: "", value: "", hidden: false }])
-          }
-        >
-          <Icon data={Plus} />
-          {t("entry.actions.addField")}
-        </Button>
-      </Flex>
-      {submitError && (
-        <div role="alert">
-          <Alert theme="danger" message={submitError} />
-        </div>
-      )}
-      <Dock>
-        <Button
-          type="submit"
-          form={formId}
-          size={size}
-          view="action"
-          width={compact ? "max" : undefined}
-          loading={busy}
-          disabled={Boolean(saved) && sameForm(form, saved)}
-        >
-          {t(saved ? "common.actions.save" : "common.actions.create")}
-        </Button>
-      </Dock>
+        </Flex>
+        {submitError && (
+          <div role="alert">
+            <Alert theme="danger" message={submitError} />
+          </div>
+        )}
+        <Dock>
+          <Button
+            type="submit"
+            form={formId}
+            size={size}
+            view="action"
+            width={compact ? "max" : undefined}
+            loading={busy}
+            disabled={Boolean(saved) && sameForm(form, saved)}
+          >
+            {t(saved ? "common.actions.save" : "common.actions.create")}
+          </Button>
+        </Dock>
+      </EntryColumns>
     </Flex>
   );
 };
