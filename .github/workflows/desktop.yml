@@ -29,7 +29,20 @@ env:
   LIBGL_ALWAYS_SOFTWARE: "1"
 
 jobs:
+  platforms:
+    runs-on: ubuntu-22.04
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - id: select
+        # pull requests prove the build on Linux x64; dispatch and release (workflow_call) build all platforms
+        run: |
+          all='[{"id":"macos-arm64","runner":"macos-15","bundles":"app,dmg"},{"id":"macos-x64","runner":"macos-15-intel","bundles":"app,dmg","openssl":"darwin64-x86_64-cc"},{"id":"windows-x64","runner":"windows-latest","bundles":"nsis"},{"id":"windows-arm64","runner":"windows-11-arm","bundles":"nsis","vcpkg_openssl":"arm64-windows-static-md"},{"id":"linux-x64","runner":"ubuntu-22.04","bundles":"deb,appimage"},{"id":"linux-arm64","runner":"ubuntu-22.04-arm","bundles":"deb,appimage"}]'
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then all=$(jq -c 'map(select(.id == "linux-x64"))' <<< "$all"); fi
+          echo "matrix=$all" >> "$GITHUB_OUTPUT"
+
   desktop:
+    needs: platforms
     name: ${{ matrix.id }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -37,27 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - id: macos-arm64
-            runner: macos-15
-            bundles: app,dmg
-          - id: macos-x64
-            runner: macos-15-intel
-            bundles: app,dmg
-            openssl: darwin64-x86_64-cc
-          - id: windows-x64
-            runner: windows-latest
-            bundles: nsis
-          - id: windows-arm64
-            runner: windows-11-arm
-            bundles: nsis
-            vcpkg_openssl: arm64-windows-static-md
-          - id: linux-x64
-            runner: ubuntu-22.04
-            bundles: deb,appimage
-          - id: linux-arm64
-            runner: ubuntu-22.04-arm
-            bundles: deb,appimage
+        include: ${{ fromJSON(needs.platforms.outputs.matrix) }}
     defaults:
       run:
         shell: bash
