@@ -1,18 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileArrowDown, Paperclip, TrashBin } from "@gravity-ui/icons";
-import {
-  Button,
-  Flex,
-  Icon,
-  PlaceholderContainer,
-  Text,
-  Tooltip,
-  useFileInput,
-} from "@gravity-ui/uikit";
+import { Button, Flex, Icon, Text, Tooltip, useFileInput } from "@gravity-ui/uikit";
 import { useStoreActions } from "easy-peasy";
 import { useTranslation } from "react-i18next";
 
 import { useNotify } from "../../hooks/useNotify";
+import useShell from "../../hooks/useShell";
 import ConfirmDialog from "../ConfirmDialog";
 
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
@@ -24,9 +17,10 @@ const formatBytes = (bytes, language) => {
   return `${formatter.format(bytes / (1024 * 1024))} MB`;
 };
 
-const AttachmentsSection = ({ passwordName, onChanged, readOnly = false }) => {
+const AttachmentsSection = ({ passwordName, readOnly = false }) => {
   const { t, i18n } = useTranslation();
   const { notify } = useNotify();
+  const { size } = useShell();
   const fetchAttachments = useStoreActions((a) => a.nedraModels.passwords.fetchAttachments);
   const uploadAttachment = useStoreActions((a) => a.nedraModels.passwords.uploadAttachment);
   const downloadAttachment = useStoreActions((a) => a.nedraModels.passwords.downloadAttachment);
@@ -63,7 +57,6 @@ const AttachmentsSection = ({ passwordName, onChanged, readOnly = false }) => {
         notify(t("attachments.attached", { filename: file.name }), {
           theme: "success",
         });
-        onChanged?.();
       }
       await refresh();
     } catch (error) {
@@ -99,7 +92,6 @@ const AttachmentsSection = ({ passwordName, onChanged, readOnly = false }) => {
       notify(t("attachments.removed", { filename: attachment.filename }), {
         theme: "success",
       });
-      onChanged?.();
       await refresh();
     } catch (error) {
       notify(error.message, { theme: "danger" });
@@ -108,9 +100,7 @@ const AttachmentsSection = ({ passwordName, onChanged, readOnly = false }) => {
 
   return (
     <Flex direction="column" gap="spacing-3" minWidth="0">
-      {attachments.length === 0 ? (
-        <PlaceholderContainer size="s" direction="column" title={t("attachments.empty")} />
-      ) : (
+      {attachments.length > 0 && (
         <Flex direction="column" gap="spacing-2" minWidth="0">
           {attachments.map((attachment) => (
             <Flex
@@ -133,7 +123,7 @@ const AttachmentsSection = ({ passwordName, onChanged, readOnly = false }) => {
               <Tooltip content={t("common.actions.download")}>
                 <Button
                   type="button"
-                  size="xl"
+                  size={size}
                   view="flat-secondary"
                   onClick={() => onDownload(attachment)}
                   aria-label={t("common.actions.download")}
@@ -145,7 +135,7 @@ const AttachmentsSection = ({ passwordName, onChanged, readOnly = false }) => {
                 <Tooltip content={t("attachments.removeFile")}>
                   <Button
                     type="button"
-                    size="xl"
+                    size={size}
                     view="flat-danger"
                     onClick={() => setPendingDelete(attachment)}
                     aria-label={t("attachments.removeFile")}
@@ -160,15 +150,9 @@ const AttachmentsSection = ({ passwordName, onChanged, readOnly = false }) => {
       )}
 
       {!readOnly && (
-        <Flex
-          direction={{ xs: "column", m: "row" }}
-          gap="spacing-3"
-          minWidth="0"
-          wrap="wrap"
-          alignItems={{ m: "center" }}
-        >
+        <Flex gap="spacing-3" minWidth="0" wrap="wrap" alignItems="center">
           <input {...fileInputProps} multiple />
-          <Button {...fileTriggerProps} type="button" size="xl" view="outlined" loading={busy}>
+          <Button {...fileTriggerProps} type="button" size={size} view="outlined" loading={busy}>
             <Icon data={Paperclip} />
             {t("attachments.attachFile")}
           </Button>

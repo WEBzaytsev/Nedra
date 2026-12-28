@@ -141,8 +141,8 @@ refuses an out-of-order counter or failed authentication.
      and confirm **Connect <browser> to this vault?**.
 
 The extension stays unlocked until your vault's **inactivity timeout** (Settings →
-General), at most 12 hours, until you lock it (🔒 in the popup), until you disconnect it
-(Nedra **Connections** → Revoke), until the master password
+Auto-lock), at most 12 hours, until you lock it (🔒 in the popup), until you disconnect it
+(Nedra **Settings → Connections** → Revoke), until the master password
 changes, or until the browser or the server restarts.
 
 ### Connections and revoking a browser
@@ -194,7 +194,7 @@ password at the moment of a fill or copy, compute a 2FA code, and keep the sessi
 Every other route refuses it (`403 extension_scope`). Search does show your logins' names,
 usernames and sites (50 per query), but it cannot open the full vault list, read
 notes, history, custom fields or attachments, export, back up, change settings or delete
-anything. Each browser profile has one extension session and one entry on the Connections screen:
+anything. Each browser profile has one extension session and one entry in Settings → Connections:
 unlocking again (also after a browser restart, which drops the old token) replaces the
 session and reuses the entry, using a random installation id the extension keeps; it is not
 a secret and opens nothing. At most 8 extension sessions exist at

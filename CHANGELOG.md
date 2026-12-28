@@ -17,6 +17,13 @@ This file records public Nedra releases.
 - Desktop approval no longer copies an open web session, so Desktop now asks for the master password. Older Desktop builds are refused by a 6.0.0 server.
 - Removed the old extension session list endpoints, the Desktop revoke on the approval page and the Desktop approval that opened a session. Connections made before 6.0.0 were in memory only: each browser unlocks once and each Desktop connects once.
 
+### Reworked interface
+
+- Viewing, editing, access and password history of an entry open beside the list instead of in dialogs. Entries can be renamed, and unsaved edits are kept until the vault locks.
+- Moving entries to trash or to another folder runs at once with **Undo**. Confirmation remains for actions that cannot be undone.
+- All entries, favorites, password check, trash and each folder have their own address. Password, recovery, connections, import, backup and updates are sections of **Settings**.
+- **Breaking:** addresses such as `/account/password`, `/entries/new` and `/updates` are removed without redirects.
+
 ## [5.0.8] - 2026-11-30
 
 - Kept frequent vault row actions stable from the first frame instead of adding them after layout measurement.

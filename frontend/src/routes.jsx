@@ -1,12 +1,17 @@
 import { Navigate, useLocation } from "react-router-dom";
 
-import LoginPage from "./pages/LoginPage";
-import PasswordsPage from "./pages/PasswordsPage";
-import UsersPage from "./pages/UsersPage";
-import EntryCreatePage from "./pages/EntryCreatePage";
-import PreferencesPage from "./pages/PreferencesPage";
 import DesktopConnectPage from "./pages/DesktopConnectPage";
 import DesktopSessionPage from "./pages/DesktopSessionPage";
+import EntriesPage from "./pages/EntriesPage";
+import FolderSettingsPage from "./pages/FolderSettingsPage";
+import GroupPage from "./pages/GroupPage";
+import GroupsPage from "./pages/GroupsPage";
+import LoginPage from "./pages/LoginPage";
+import SettingsPage from "./pages/SettingsPage";
+import TrashPage from "./pages/TrashPage";
+import UserCreatePage from "./pages/UserCreatePage";
+import UserPage from "./pages/UserPage";
+import UsersPage from "./pages/UsersPage";
 import { getCurrentUser, isAuth } from "./utils";
 
 const ProtectedRoute = ({ children, role }) => {
@@ -24,61 +29,38 @@ const ProtectedRoute = ({ children, role }) => {
   return children;
 };
 
+// A place is remounted when its address changes, so search and selection never leak between places.
+const Place = ({ place }) => {
+  const { pathname } = useLocation();
+  return <EntriesPage key={pathname} place={place} />;
+};
+
+const Keyed = ({ page: Content }) => {
+  const { pathname } = useLocation();
+  return <Content key={pathname} />;
+};
+
+const guarded = (path, element, role) => ({
+  path,
+  element: <ProtectedRoute role={role}>{element}</ProtectedRoute>,
+});
+
 const routes = [
-  {
-    path: "/desktop-session",
-    element: <DesktopSessionPage />,
-  },
-  {
-    path: "/desktop-connect",
-    element: (
-      <ProtectedRoute>
-        <DesktopConnectPage />
-      </ProtectedRoute>
-    ),
-  },
-  ...[
-    { path: "/settings", section: "settings", role: "admin" },
-    { path: "/account/password", section: "password" },
-    { path: "/account/recovery", section: "recovery" },
-    { path: "/account/connections", section: "connections" },
-    { path: "/updates", section: "updates" },
-  ].map(({ path, section, role }) => ({
-    path,
-    element: (
-      <ProtectedRoute role={role}>
-        <PreferencesPage section={section} />
-      </ProtectedRoute>
-    ),
-  })),
-  {
-    path: "/login",
-    element: <LoginPage />,
-  },
-  {
-    path: "/passwords",
-    element: (
-      <ProtectedRoute>
-        <PasswordsPage />
-      </ProtectedRoute>
-    ),
-  },
-  {
-    path: "/entries/new",
-    element: (
-      <ProtectedRoute>
-        <EntryCreatePage />
-      </ProtectedRoute>
-    ),
-  },
-  {
-    path: "/users",
-    element: (
-      <ProtectedRoute role="admin">
-        <UsersPage />
-      </ProtectedRoute>
-    ),
-  },
+  { path: "/login", element: <LoginPage /> },
+  { path: "/desktop-session", element: <DesktopSessionPage /> },
+  guarded("/desktop-connect", <DesktopConnectPage />),
+  guarded("/passwords", <Place place="all" />),
+  guarded("/favorites", <Place place="favorites" />),
+  guarded("/check", <Place place="check" />),
+  guarded("/folders/:id", <Place place="folder" />),
+  guarded("/folders/:id/settings", <Keyed page={FolderSettingsPage} />),
+  guarded("/trash", <TrashPage />),
+  guarded("/settings/:section?", <SettingsPage />),
+  guarded("/users", <UsersPage />, "admin"),
+  guarded("/users/new", <UserCreatePage />, "admin"),
+  guarded("/users/:id", <Keyed page={UserPage} />, "admin"),
+  guarded("/groups", <GroupsPage />, "admin"),
+  guarded("/groups/:id", <Keyed page={GroupPage} />, "admin"),
 ];
 
 export default routes;

@@ -16,6 +16,7 @@ const PasswordField = ({
   size = "xl",
   id: idProp,
   controlRef,
+  note,
   ...props
 }) => {
   const { t } = useTranslation();
@@ -83,6 +84,7 @@ const PasswordField = ({
         autoCorrect: "off",
         autoCapitalize: "none",
         required,
+        "aria-describedby": note ? `${id}-note` : undefined,
         ...props.controlProps,
       }}
     />
@@ -94,6 +96,11 @@ const PasswordField = ({
         {label}
       </Text>
       {input}
+      {note && (
+        <Text id={`${id}-note`} color="secondary">
+          {note}
+        </Text>
+      )}
     </Flex>
   ) : (
     input

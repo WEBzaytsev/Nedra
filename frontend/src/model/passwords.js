@@ -19,7 +19,7 @@ export const entryHeaders = (passwordName) => ({
 
 const Passwords = {
   error: null,
-  loading: false,
+  loaded: false,
   passwords: [],
   trash: [],
   damaged: { entries: [], attachments: [] },
@@ -28,11 +28,9 @@ const Passwords = {
   setError: action((state, error) => {
     state.error = error;
   }),
-  setLoading: action((state, loading) => {
-    state.loading = loading;
-  }),
   setPasswords: action((state, passwords) => {
     state.passwords = passwords;
+    state.loaded = true;
   }),
   setTrash: action((state, trash) => {
     state.trash = trash;
@@ -71,22 +69,23 @@ const Passwords = {
   }),
 
   get: thunk(async (actions) => {
-    actions.setLoading(true);
     actions.setError(null);
     try {
       const { data } = await apiClient.get("/passwords");
       actions.setPasswords(data);
+      return data;
     } catch (err) {
       actions.setError(await errorDetail(err, i18n.t("errors.loadPasswords")));
-    } finally {
-      actions.setLoading(false);
+      return [];
     }
   }),
 
   create: thunk(async (actions, payload) => {
     try {
       await apiClient.post("/passwords/create", payload);
-      await actions.get();
+      const entries = await actions.get();
+      const created = entries.filter((entry) => entry.password_name === payload.password_name);
+      return created.length ? Math.max(...created.map((entry) => entry.id)) : null;
     } catch (err) {
       throw new Error(await errorDetail(err, i18n.t("errors.createPassword")));
     }
@@ -107,18 +106,6 @@ const Passwords = {
       await actions.get();
     } catch (err) {
       throw new Error(await errorDetail(err, i18n.t("errors.updatePassword")));
-    }
-  }),
-
-  remove: thunk(async (actions, passwordName) => {
-    const headers = entryHeaders(passwordName);
-    const path = entryPath(passwordName);
-    try {
-      await apiClient.delete(path, { headers });
-      await actions.get();
-      await actions.getTrash();
-    } catch (err) {
-      throw new Error(await errorDetail(err, i18n.t("errors.deletePassword")));
     }
   }),
 
@@ -209,33 +196,6 @@ const Passwords = {
       actions.setTrash(data);
     } catch (err) {
       throw new Error(await errorDetail(err, i18n.t("errors.loadTrash")));
-    }
-  }),
-
-  restore: thunk(async (actions, target) => {
-    const { passwordName, entryId } =
-      typeof target === "string" ? { passwordName: target } : target;
-    const headers = entryHeaders(passwordName);
-    const path = entryPath(passwordName, "/restore");
-    try {
-      await apiClient.post(path, null, { headers, params: { entry_id: entryId } });
-      await actions.get();
-      await actions.getTrash();
-    } catch (err) {
-      throw new Error(await errorDetail(err, i18n.t("errors.restorePassword")));
-    }
-  }),
-
-  purge: thunk(async (actions, target) => {
-    const { passwordName, entryId } =
-      typeof target === "string" ? { passwordName: target } : target;
-    const headers = entryHeaders(passwordName);
-    const path = entryPath(passwordName, "/purge");
-    try {
-      await apiClient.delete(path, { headers, params: { entry_id: entryId } });
-      await actions.getTrash();
-    } catch (err) {
-      throw new Error(await errorDetail(err, i18n.t("errors.deletePassword")));
     }
   }),
 

@@ -1,91 +1,75 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { ArrowRotateRight } from "@gravity-ui/icons";
-import { Box, Button, Card, Flex, Icon, NumberInput, Text } from "@gravity-ui/uikit";
+import { Button, Flex, Icon, NumberInput, Text } from "@gravity-ui/uikit";
 import { useTranslation } from "react-i18next";
 
-const CHAR_OPTS = [
+import useShell from "../../hooks/useShell";
+import { DEFAULT_PASSWORD_OPTIONS, generatePassword } from "../../lib/passwordGenerator";
+
+const CHARACTER_SETS = [
   { key: "uppercase", label: "A–Z" },
   { key: "lowercase", label: "a–z" },
   { key: "numbers", label: "0–9" },
   { key: "symbols", label: "!@#" },
 ];
 
-const CHAR_KEYS = CHAR_OPTS.map((option) => option.key);
-
-const PasswordGenerator = ({
-  options,
-  onChangeLength,
-  onToggleClass,
-  onRegenerate,
-  canUndo = false,
-  onUndo,
-}) => {
+// Every change of the options produces a new password at once.
+const PasswordGenerator = ({ onGenerate, onUndo }) => {
   const { t } = useTranslation();
+  const { size } = useShell();
   const lengthId = useId();
-  const onlySelectedKey =
-    CHAR_KEYS.filter((key) => options[key]).length === 1
-      ? CHAR_KEYS.find((key) => options[key])
-      : null;
-
+  const [options, setOptions] = useState(DEFAULT_PASSWORD_OPTIONS);
+  const enabled = CHARACTER_SETS.filter(({ key }) => options[key]);
+  const apply = (next) => {
+    setOptions(next);
+    onGenerate(generatePassword(next));
+  };
   return (
-    <Card type="container" view="outlined" size="l">
-      <Flex direction="column" gap="spacing-3" minWidth="0" padding="spacing-3">
-        <Flex
-          direction={{ xs: "column", s: "row" }}
-          gap="spacing-3"
-          alignItems={{ xs: "stretch", s: "center" }}
-          minWidth="0"
-        >
-          <Flex gap="spacing-2" alignItems="center" flexShrink={0}>
-            <Text as="label" htmlFor={lengthId}>
-              {t("generator.length")}
-            </Text>
-            <Box width="80px" flexShrink={0}>
-              <NumberInput
-                id={lengthId}
-                value={options.length}
-                min={8}
-                max={64}
-                step={1}
-                size="l"
-                onUpdate={(value) => {
-                  if (value !== undefined) onChangeLength(value);
-                }}
-              />
-            </Box>
-          </Flex>
-          <Flex gap="spacing-2" minWidth="0" wrap="wrap" alignItems="center">
-            <Text>{t("generator.characterSets")}</Text>
-            {CHAR_OPTS.map(({ key, label }) => (
-              <Button
-                key={key}
-                size="l"
-                view="outlined"
-                selected={options[key]}
-                disabled={onlySelectedKey === key}
-                onClick={() => onToggleClass(key)}
-                aria-pressed={options[key]}
-              >
-                <Text variant="code-1">{label}</Text>
-              </Button>
-            ))}
-          </Flex>
+    <Flex direction="column" gap="spacing-3" minWidth="0">
+      <Flex gap="spacing-3" alignItems="center" wrap="wrap" minWidth="0">
+        <Flex gap="spacing-2" alignItems="center">
+          <Text as="label" htmlFor={lengthId}>
+            {t("generator.length")}
+          </Text>
+          <NumberInput
+            id={lengthId}
+            value={options.length}
+            min={8}
+            max={64}
+            size={size}
+            style={{ width: 88 }}
+            onUpdate={(length) => length && apply({ ...options, length })}
+          />
         </Flex>
-        <Flex direction="column" gap="spacing-2">
-          {canUndo && (
-            <Button type="button" size="xl" view="flat-secondary" width="max" onClick={onUndo}>
-              {t("generator.undoReplacement")}
+        <Flex role="group" aria-label={t("generator.characterSets")} gap="spacing-1">
+          {CHARACTER_SETS.map(({ key, label }) => (
+            <Button
+              key={key}
+              size={size}
+              view="outlined"
+              selected={options[key]}
+              aria-pressed={options[key]}
+              disabled={options[key] && enabled.length === 1}
+              onClick={() => apply({ ...options, [key]: !options[key] })}
+            >
+              {label}
             </Button>
-          )}
-          <Button type="button" size="xl" view="action" width="max" onClick={onRegenerate}>
-            <Icon data={ArrowRotateRight} />
-            {t("entry.actions.generatePassword")}
-          </Button>
+          ))}
         </Flex>
       </Flex>
-    </Card>
+      <Flex gap="spacing-2" wrap="wrap">
+        <Button size={size} view="outlined" onClick={() => apply(options)}>
+          <Icon data={ArrowRotateRight} />
+          {t("generator.another")}
+        </Button>
+        {onUndo && (
+          <Button size={size} view="flat-secondary" onClick={onUndo}>
+            {t("generator.undoReplacement")}
+          </Button>
+        )}
+      </Flex>
+    </Flex>
   );
 };
 
-export { CHAR_KEYS };
 export default PasswordGenerator;

@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { Box, Flex, Text } from "@gravity-ui/uikit";
+import { Box, Dialog, Flex, Text } from "@gravity-ui/uikit";
 import { useTranslation } from "react-i18next";
 
-import Dialog from "../TaskSurface";
 import { answerPairing, formatPairingCode, onPairingRequest } from "../../platform/extension";
 
 export default function PairingDialog() {
@@ -30,8 +29,9 @@ export default function PairingDialog() {
   };
   return (
     <Dialog
-      disableEscapeKeyDown={false}
-      disableOutsideClick={false}
+      aria-label={t("desktopExtension.pairTitle", {
+        browser: request?.browser ?? t("desktopExtension.browser"),
+      })}
       fullWidth
       maxWidth="xs"
       onOpenChange={(open) => !open && answer(false)}

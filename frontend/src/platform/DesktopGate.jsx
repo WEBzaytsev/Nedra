@@ -258,7 +258,8 @@ export default function DesktopGate({ children }) {
     };
     const click = (event) => {
       const link = event.target.closest?.("a[href]");
-      if (link && /^https?:|^mailto:/i.test(link.href)) {
+      // On Windows the app itself is served from http://tauri.localhost.
+      if (link && link.origin !== window.location.origin && /^https?:|^mailto:/i.test(link.href)) {
         event.preventDefault();
         openExternal(link.href).catch(() => {});
       }
