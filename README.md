@@ -16,7 +16,7 @@ Nedra combines an encrypted vault, managed users, groups, explicit read/write sh
 - administrator-managed human and service accounts;
 - users, groups, folders, expiring grants, and per-entry read/write access;
 - encrypted passwords, secure notes, TOTP seeds, custom fields, history, and attachments;
-- recovery, administrator-assisted access reset, voluntary security keys, and device unlock;
+- recovery and administrator-assisted access reset;
 - bulk move, trash, restore, purge, filters, keyboard actions, and local undo;
 - Chromium and Firefox extension for explicit search, fill, copy, and TOTP actions;
 - native macOS, Windows, and Linux applications built with Tauri;

@@ -24,7 +24,6 @@ import { IS_DESKTOP } from "./platform";
 import apiClient from "./api/client";
 import PasswordChangeDialog from "./components/PasswordChangeDialog";
 import PairingDialog from "./components/extension/PairingDialog";
-import SecurityKeyPrompt from "./components/SecurityKeyPrompt";
 import TopMenu from "./components/TopMenu";
 import { ColorModeProvider } from "./hooks/useColorMode";
 import useAutoLogout from "./hooks/useAutoLogout";
@@ -255,7 +254,6 @@ const AppFrame = () => {
           <DesktopGate>
             <AppContent />
             {IS_DESKTOP && <PairingDialog />}
-            <SecurityKeyPrompt />
           </DesktopGate>
         </Box>
         {phone ? (

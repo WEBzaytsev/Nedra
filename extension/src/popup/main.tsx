@@ -164,7 +164,6 @@ const Locked = ({ status, onUnlocked }: { status: Status; onUnlocked: (s: Status
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [needsHandoff, setNeedsHandoff] = useState(false);
 
   const submit = async (event: Event) => {
     event.preventDefault();
@@ -176,7 +175,6 @@ const Locked = ({ status, onUnlocked }: { status: Status; onUnlocked: (s: Status
       setPassword("");
       onUnlocked(next);
     } catch (err) {
-      if (err instanceof BackgroundError && err.code === "use_handoff") setNeedsHandoff(true);
       setError(err instanceof Error ? err.message : t("ui_error_could_not_unlock"));
     } finally {
       setBusy(false);
@@ -200,51 +198,44 @@ const Locked = ({ status, onUnlocked }: { status: Status; onUnlocked: (s: Status
         {status.vault}
       </p>
       {status.handoffPending && <p class="warn">{t("ui_handoff_pending")}</p>}
-      {!needsHandoff && (
-        <form class="stack" onSubmit={submit}>
-          <label class="sr-only" for="username">
-            {t("ui_username")}
-          </label>
-          <input
-            id="username"
-            class="field"
-            type="text"
-            autoComplete="username"
-            placeholder={t("ui_username")}
-            ref={focusOnMount}
-            value={username}
-            onInput={(e) => setUsername((e.target as HTMLInputElement).value)}
-          />
-          <label class="sr-only" for="password">
-            {t("ui_password")}
-          </label>
-          <input
-            id="password"
-            class="field"
-            type="password"
-            autoComplete="current-password"
-            placeholder={t("ui_password")}
-            value={password}
-            onInput={(e) => setPassword((e.target as HTMLInputElement).value)}
-          />
-          <button class="button primary" type="submit" disabled={busy || !username || !password}>
-            {busy ? t("ui_unlocking") : t("ui_unlock")}
-          </button>
-        </form>
-      )}
+      <form class="stack" onSubmit={submit}>
+        <label class="sr-only" for="username">
+          {t("ui_username")}
+        </label>
+        <input
+          id="username"
+          class="field"
+          type="text"
+          autoComplete="username"
+          placeholder={t("ui_username")}
+          ref={focusOnMount}
+          value={username}
+          onInput={(e) => setUsername((e.target as HTMLInputElement).value)}
+        />
+        <label class="sr-only" for="password">
+          {t("ui_password")}
+        </label>
+        <input
+          id="password"
+          class="field"
+          type="password"
+          autoComplete="current-password"
+          placeholder={t("ui_password")}
+          value={password}
+          onInput={(e) => setPassword((e.target as HTMLInputElement).value)}
+        />
+        <button class="button primary" type="submit" disabled={busy || !username || !password}>
+          {busy ? t("ui_unlocking") : t("ui_unlock")}
+        </button>
+      </form>
       {error && (
         <p class="error" role="alert">
           {error}
         </p>
       )}
-      <button class="button" onClick={handoff} ref={needsHandoff ? focusOnMount : null}>
+      <button class="button" onClick={handoff}>
         <Icon name="shield" size={16} /> {t("ui_unlock_in_nedra")}
       </button>
-      {!needsHandoff && (
-        <p style={{ fontSize: "12px" }}>
-          {t("ui_use_this_for_a_security_key_passkey_or_touch_id")}
-        </p>
-      )}
     </main>
   );
 };
@@ -396,7 +387,7 @@ const DesktopLocked = () => {
   return (
     <main class="centered">
       <h1>{t("ui_nedra_is_locked")}</h1>
-      <p>{t("ui_unlock_it_in_the_app_with_your_master_password_security_key_or_touch_id")}</p>
+      <p>{t("ui_unlock_it_in_the_app_with_your_master_password")}</p>
       {error && (
         <p class="error" role="alert">
           {error}

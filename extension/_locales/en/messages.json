@@ -239,8 +239,8 @@
   "ui_unlock_in_nedra": {
     "message": "Unlock in Nedra"
   },
-  "ui_unlock_it_in_the_app_with_your_master_password_security_key_or_touch_id": {
-    "message": "Unlock it in the app with your master password, security key or Touch ID."
+  "ui_unlock_it_in_the_app_with_your_master_password": {
+    "message": "Unlock it in the app with your master password."
   },
   "ui_unlocked": {
     "message": "Unlocked"
@@ -253,9 +253,6 @@
   },
   "ui_use_the_nedra_app": {
     "message": "Use the Nedra app"
-  },
-  "ui_use_this_for_a_security_key_passkey_or_touch_id": {
-    "message": "Use this for a security key, passkey or Touch ID."
   },
   "ui_username": {
     "message": "Username"
@@ -337,7 +334,7 @@
     "message": "The extension talks to the app through your browser's native messaging, never over the network. In the app, turn on Settings → Browser extension → Allow browser extensions."
   },
   "ui_unlock_with_app": {
-    "message": "Unlock with the app (master password, security key or Touch ID)."
+    "message": "Unlock with the app (master password)."
   },
   "ui_server_https": {
     "message": "A vault you host, over HTTPS."

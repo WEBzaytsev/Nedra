@@ -33,12 +33,6 @@ _FORMAT_LABEL = b"nedra/v3"
 _WRAP_LABEL = b"nedra/v3/wrapped-vault-key"
 _PASSWORD_COMMITMENT = "nedra/v3/password-commitment"
 _KEY_WRAPPING = "nedra/v3/key-wrapping"
-_SECOND_FACTOR_WRAP_LABEL = b"nedra/v3/wrapped-vault-key/second-factor"
-_SECOND_FACTOR_COMMITMENT = "nedra/v3/password-and-factor-commitment"
-_SECOND_FACTOR_WRAPPING = "nedra/v3/password-and-factor-key-wrapping"
-_SECURITY_KEY_WRAPPING = "nedra/v3/security-key-wrapping"
-_DEVICE_UNLOCK_WRAPPING = "nedra/device-unlock/v1/key-wrapping"
-_NATIVE_DEVICE_UNLOCK_WRAPPING = "nedra/native-device-unlock/v1/key-wrapping"
 _RECORD_ENCRYPTION = "nedra/v3/record-encryption"
 _NAME_INDEX = "nedra/v3/name-index"
 _KEY_CHECK = "nedra/v3/key-check"
@@ -261,14 +255,11 @@ class KeyMaterial:
     password_check: bytes
     wrapped_key: bytes = field(repr=False)
     key_check: bytes
-    second_factor: bool = False
 
 
-def _wrap_associated_data(
-    params: KdfParams, salt: bytes, second_factor: bool = False
-) -> bytes:
+def _wrap_associated_data(params: KdfParams, salt: bytes) -> bytes:
     return (
-        (_SECOND_FACTOR_WRAP_LABEL if second_factor else _WRAP_LABEL)
+        _WRAP_LABEL
         + struct.pack(
             ">HIII", FORMAT_VERSION, params.memory_kib, params.iterations, params.lanes
         )
@@ -276,55 +267,31 @@ def _wrap_associated_data(
     )
 
 
-def _password_keys(derived: bytes, factor_key: bytes | None) -> tuple[bytes, AESGCM]:
-    if factor_key is None:
-        return _hkdf(derived, _PASSWORD_COMMITMENT), AESGCM(
-            _hkdf(derived, _KEY_WRAPPING)
-        )
-    if len(factor_key) != KEY_BYTES:
-        raise DecryptionFailed
-    combined = derived + factor_key
-    return _hkdf(combined, _SECOND_FACTOR_COMMITMENT), AESGCM(
-        _hkdf(combined, _SECOND_FACTOR_WRAPPING)
-    )
-
-
 def seal_key_material(
-    derived: bytes,
-    raw_key: bytes,
-    params: KdfParams,
-    salt: bytes,
-    factor_key: bytes | None = None,
+    derived: bytes, raw_key: bytes, params: KdfParams, salt: bytes
 ) -> KeyMaterial:
-    second_factor = factor_key is not None
-    commitment, cipher = _password_keys(derived, factor_key)
     wrapped = _seal(
-        cipher,
+        AESGCM(_hkdf(derived, _KEY_WRAPPING)),
         raw_key,
-        _wrap_associated_data(params, salt, second_factor),
+        _wrap_associated_data(params, salt),
     )
     return KeyMaterial(
         params=params,
         salt=salt,
-        password_check=commitment,
+        password_check=_hkdf(derived, _PASSWORD_COMMITMENT),
         wrapped_key=wrapped,
         key_check=VaultKey(raw_key).check,
-        second_factor=second_factor,
     )
 
 
-def open_key_material(
-    derived: bytes, material: KeyMaterial, factor_key: bytes | None = None
-) -> VaultKey | None:
-    if material.second_factor != (factor_key is not None):
-        return None
-    commitment, cipher = _password_keys(derived, factor_key)
+def open_key_material(derived: bytes, material: KeyMaterial) -> VaultKey | None:
+    commitment = _hkdf(derived, _PASSWORD_COMMITMENT)
     if not hmac.compare_digest(commitment, bytes(material.password_check)):
         return None
     raw = _open(
-        cipher,
+        AESGCM(_hkdf(derived, _KEY_WRAPPING)),
         material.wrapped_key,
-        _wrap_associated_data(material.params, material.salt, material.second_factor),
+        _wrap_associated_data(material.params, material.salt),
     )
     if len(raw) != KEY_BYTES:
         raise DecryptionFailed
@@ -335,200 +302,25 @@ def open_key_material(
 
 
 async def create_key_material(
-    password: str, params: KdfParams = DEFAULT_KDF, factor_key: bytes | None = None
+    password: str, params: KdfParams = DEFAULT_KDF
 ) -> tuple[KeyMaterial, VaultKey]:
     salt = os.urandom(SALT_BYTES)
     raw_key = os.urandom(KEY_BYTES)
     derived = await derive(password, salt, params)
-    return seal_key_material(derived, raw_key, params, salt, factor_key), VaultKey(
-        raw_key
-    )
+    return seal_key_material(derived, raw_key, params, salt), VaultKey(raw_key)
 
 
 async def wrap_key_material(
-    password: str,
-    key: VaultKey,
-    params: KdfParams = DEFAULT_KDF,
-    factor_key: bytes | None = None,
+    password: str, key: VaultKey, params: KdfParams = DEFAULT_KDF
 ) -> KeyMaterial:
     salt = os.urandom(SALT_BYTES)
     derived = await derive(password, salt, params)
-    return seal_key_material(derived, key._raw, params, salt, factor_key)
+    return seal_key_material(derived, key._raw, params, salt)
 
 
-async def unlock_key_material(
-    password: str, material: KeyMaterial, factor_key: bytes | None = None
-) -> VaultKey | None:
+async def unlock_key_material(password: str, material: KeyMaterial) -> VaultKey | None:
     derived = await derive(password, material.salt, material.params)
-    return open_key_material(derived, material, factor_key)
-
-
-@dataclass(frozen=True, slots=True)
-class SecurityKeySlot:
-    uid: bytes
-    credential_id: bytes
-    public_key: bytes
-    rp_id: str
-    prf_salt: bytes
-
-    def associated_data(self) -> bytes:
-        return _associated_data(
-            b"security-key",
-            self.uid,
-            self.credential_id,
-            self.public_key,
-            self.rp_id.encode(),
-            self.prf_salt,
-        )
-
-
-def new_factor_key() -> bytes:
-    return os.urandom(KEY_BYTES)
-
-
-def _security_key_cipher(prf_output: bytes) -> AESGCM:
-    if len(prf_output) != KEY_BYTES:
-        raise DecryptionFailed
-    return AESGCM(_hkdf(prf_output, _SECURITY_KEY_WRAPPING))
-
-
-def wrap_factor_key(
-    prf_output: bytes, factor_key: bytes, slot: SecurityKeySlot
-) -> bytes:
-    return _seal(_security_key_cipher(prf_output), factor_key, slot.associated_data())
-
-
-def unwrap_factor_key(
-    prf_output: bytes, sealed: object, slot: SecurityKeySlot
-) -> bytes:
-    factor_key = _open(_security_key_cipher(prf_output), sealed, slot.associated_data())
-    if len(factor_key) != KEY_BYTES:
-        raise DecryptionFailed
-    return factor_key
-
-
-@dataclass(frozen=True, slots=True)
-class DeviceUnlockSlot:
-    user_id: int
-    uid: bytes
-    credential_id: bytes
-    public_key: bytes
-    rp_id: str
-    prf_salt: bytes
-    requires_factor: bool
-
-    def associated_data(self) -> bytes:
-        return _associated_data(
-            b"device-unlock",
-            self.user_id.to_bytes(8, "big"),
-            self.uid,
-            self.credential_id,
-            self.public_key,
-            self.rp_id.encode(),
-            self.prf_salt,
-            b"\x01" if self.requires_factor else b"\x00",
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class NativeDeviceUnlockSlot:
-    user_id: int
-    uid: bytes
-    material: bytes
-    requires_factor: bool
-
-    def associated_data(self) -> bytes:
-        return _associated_data(
-            b"native-device-unlock",
-            self.user_id.to_bytes(8, "big"),
-            self.uid,
-            self.material,
-            b"\x01" if self.requires_factor else b"\x00",
-        )
-
-
-def _device_unlock_cipher(device_secret: bytes, factor_key: bytes | None) -> AESGCM:
-    if len(device_secret) != KEY_BYTES or (
-        factor_key is not None and len(factor_key) != KEY_BYTES
-    ):
-        raise DecryptionFailed
-    material = device_secret if factor_key is None else device_secret + factor_key
-    return AESGCM(_hkdf(material, _DEVICE_UNLOCK_WRAPPING))
-
-
-def wrap_device_unlock_key(
-    device_secret: bytes,
-    key: VaultKey,
-    slot: DeviceUnlockSlot,
-    factor_key: bytes | None = None,
-) -> bytes:
-    if slot.requires_factor != (factor_key is not None):
-        raise DecryptionFailed
-    return _seal(
-        _device_unlock_cipher(device_secret, factor_key),
-        key._raw,
-        slot.associated_data(),
-    )
-
-
-def unwrap_device_unlock_key(
-    device_secret: bytes,
-    sealed: object,
-    slot: DeviceUnlockSlot,
-    factor_key: bytes | None = None,
-) -> VaultKey:
-    if slot.requires_factor != (factor_key is not None):
-        raise DecryptionFailed
-    raw = _open(
-        _device_unlock_cipher(device_secret, factor_key), sealed, slot.associated_data()
-    )
-    if len(raw) != KEY_BYTES:
-        raise DecryptionFailed
-    return VaultKey(raw)
-
-
-def _native_device_unlock_cipher(
-    device_secret: bytes, factor_key: bytes | None
-) -> AESGCM:
-    if len(device_secret) != KEY_BYTES or (
-        factor_key is not None and len(factor_key) != KEY_BYTES
-    ):
-        raise DecryptionFailed
-    material = device_secret if factor_key is None else device_secret + factor_key
-    return AESGCM(_hkdf(material, _NATIVE_DEVICE_UNLOCK_WRAPPING))
-
-
-def wrap_native_device_unlock_key(
-    device_secret: bytes,
-    key: VaultKey,
-    slot: NativeDeviceUnlockSlot,
-    factor_key: bytes | None = None,
-) -> bytes:
-    if slot.requires_factor != (factor_key is not None):
-        raise DecryptionFailed
-    return _seal(
-        _native_device_unlock_cipher(device_secret, factor_key),
-        key._raw,
-        slot.associated_data(),
-    )
-
-
-def unwrap_native_device_unlock_key(
-    device_secret: bytes,
-    sealed: object,
-    slot: NativeDeviceUnlockSlot,
-    factor_key: bytes | None = None,
-) -> VaultKey:
-    if slot.requires_factor != (factor_key is not None):
-        raise DecryptionFailed
-    raw = _open(
-        _native_device_unlock_cipher(device_secret, factor_key),
-        sealed,
-        slot.associated_data(),
-    )
-    if len(raw) != KEY_BYTES:
-        raise DecryptionFailed
-    return VaultKey(raw)
+    return open_key_material(derived, material)
 
 
 BACKUP_MAGIC = b"NEDRABKP"

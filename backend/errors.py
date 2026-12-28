@@ -22,10 +22,6 @@ class WrongScope(Forbidden):
     pass
 
 
-class UseHandoff(VaultError):
-    pass
-
-
 class OriginMismatch(VaultError):
     pass
 

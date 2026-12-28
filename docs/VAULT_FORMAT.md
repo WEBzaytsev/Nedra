@@ -1,6 +1,6 @@
 # Nedra vault format 3 and backup format 3
 
-This is the specification of how Nedra stores a vault on disk (vault format 3, SQLite schema 10) and how it writes an encrypted portable backup (backup format 3 with payload version 3, `.nedrabackup`). It is written for reviewers and for anyone implementing a second reader. The desktop core runs this same Python code.
+This is the specification of how Nedra stores a vault on disk (vault format 3, SQLite schema 11) and how it writes an encrypted portable backup (backup format 3 with payload version 3, `.nedrabackup`). It is written for reviewers and for anyone implementing a second reader. The desktop core runs this same Python code.
 
 The reference implementation is `backend/helpers.py` (primitives and associated data), `backend/crud/auth.py` (accounts, login and credential rewrapping), `backend/crud/access.py` (authorization), `backend/crud/password.py` and `backend/crud/attachment.py` (records), `backend/crud/backup.py` (backups) and `backend/storage.py` (file identity and exact-schema validation).
 
@@ -73,19 +73,13 @@ vault key VK (32 random bytes, never stored in clear)
 
 **Why a separate commitment and not only GCM?** AES-GCM is not key-committing: one ciphertext can be built to decrypt under many keys. Unlock compares `password_check` first, so whatever is planted in `wrapped_key`, each unlock tests one password. The commitment costs an attacker exactly what testing the wrapped key would: one Argon2id per guess.
 
-## 4. SQLite layout (schema 10)
+## 4. SQLite layout (schema 11)
 
-`PRAGMA application_id` = `0x4E454452` ("NEDR"), `PRAGMA user_version` = 10. The SQLite settings (WAL, `synchronous=FULL`, `secure_delete=ON`, `foreign_keys=ON`, ...) are listed in `backend/storage.py`.
+`PRAGMA application_id` = `0x4E454452` ("NEDR"), `PRAGMA user_version` = 11. The SQLite settings (WAL, `synchronous=FULL`, `secure_delete=ON`, `foreign_keys=ON`, ...) are listed in `backend/storage.py`.
 
 **`vault`** (at most one row, `id = 1`): `owner_user_id`, format version 3, KDF parameters, salt, commitment, wrapped key and key check, with timestamps.
 
 **`users`**: plaintext `username`, `role` (`admin`, `member` or `service`), active and required-password-change flags, optional `service_owner_id`, SHA-256 service-token digest, and `service_operations` bitmask. New services receive only `list` and `get`; an administrator explicitly authorizes every additional operation. Every MCP tool checks this mask and the entry/folder ACL. Per-account KDF parameters, salt, commitment, wrapped VK and key check are stored with timestamps. Human passwords and service tokens are never stored.
-
-**`user_security_keys`**: each voluntarily enrolled user hardware factor stores its credential ID, public key, relying-party ID, PRF salt, factor-key wrapper, signature counter and timestamps. Credential material is scoped to that user; it is not part of a portable backup.
-
-**`user_device_unlock_policies`** and **`user_device_unlocks`**: a user-owned password-confirmation interval and up to eight device-bound WebAuthn/PRF key wrappers, respectively. Device records carry public credential metadata, PRF salt, factor requirement, signature counter and timestamps. They are local account state, not portable-backup content.
-
-**`user_native_device_unlocks`**: macOS Secure Enclave device records. Each row stores its user, random UID, display name, public material, wrapped vault key, optional factor requirement and timestamps. The private key stays in the Secure Enclave; this table is local account state and is excluded from portable backups.
 
 **`entries`**: `id` (integer, autoincrement, never reused), `uid` (16 random bytes, unique), plaintext `owner_id`, optional plaintext `folder_id`, `name_index` (32 bytes), `document` (sealed entry document), `backed_up`, `created`, `updated`, `deleted`. A partial unique index on `name_index WHERE deleted IS NULL` keeps active names unique across the shared vault; trashed entries may share a name. `folder_id` is authoritative; the encrypted document's folder name is redundant display data protected with the rest of the document.
 
@@ -200,13 +194,13 @@ Wrong password, tampering, truncation, reordering, a frame from another backup a
 
 ## 6. Versioning
 
-Three independent identifiers are accepted only at the exact Nedra 5 values:
+Three independent identifiers are accepted only at the exact Nedra 6 values:
 
-- SQLite `application_id`: `0x4E454452`; `user_version`: schema 10.
+- SQLite `application_id`: `0x4E454452`; `user_version`: schema 11.
 - `vault.format_version`: cryptographic layout 3.
 - Backup magic `NEDRABKP`, header version 3, encrypted payload version 3.
 
-A file with another identity, schema or format is refused at startup before anything is written. So is a write-ahead log or rollback journal next to a missing or empty vault file. An empty file gets schema 10 in one transaction; until a master password is set, the vault is reported as not set up, and a vault is never created over entries that have no key record.
+A file with another identity, schema or format is refused at startup before anything is written. So is a write-ahead log or rollback journal next to a missing or empty vault file. An empty file gets schema 11 in one transaction; until a master password is set, the vault is reported as not set up, and a vault is never created over entries that have no key record.
 
 ## 6a. Damaged rows
 
@@ -218,4 +212,4 @@ A password change replaces that account's wrapper in the live file, and SQLite's
 
 ## 8. Incompatible input
 
-The runtime contains no decoder or fallback for another application id, schema, cryptographic format, backup header, backup payload, browser storage name, extension identity, or native-host protocol. A one-time offline operator conversion may rewrite an authorized snapshot into these exact Nedra 5 contracts; that converter is not part of the runtime and rollback always restores the untouched source snapshot together with its exact source runtime.
+The runtime contains no decoder or fallback for another application id, schema, cryptographic format, backup header, backup payload, browser storage name, extension identity, or native-host protocol. A one-time offline operator conversion may rewrite an authorized snapshot into these exact Nedra 6 contracts; that converter is not part of the runtime and rollback always restores the untouched source snapshot together with its exact source runtime.

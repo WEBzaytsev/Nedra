@@ -46,7 +46,6 @@ import { IS_DESKTOP } from "../platform";
 import BrandMark from "./BrandMark";
 import PasswordChangeDialog from "./PasswordChangeDialog";
 import RecoveryCodeDialog from "./RecoveryCodeDialog";
-import SecurityKeyDialog from "./SecurityKeyDialog";
 import SettingsModal from "./SettingsModal";
 import UpdateDialog from "./UpdateDialog";
 
@@ -79,13 +78,7 @@ const TopMenu = () => {
   const phone = !isMediaActive("s");
   const routedUtility =
     phone ||
-    [
-      "/settings",
-      "/account/password",
-      "/account/security-key",
-      "/account/recovery",
-      "/updates",
-    ].includes(location.pathname);
+    ["/settings", "/account/password", "/account/recovery", "/updates"].includes(location.pathname);
   const currentUser = getCurrentUser();
   const admin = currentUser?.role === "admin";
   const language = (i18n.resolvedLanguage ?? i18n.language)?.startsWith("ru") ? "ru" : "en";
@@ -95,7 +88,6 @@ const TopMenu = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
-  const [securityKeyOpen, setSecurityKeyOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
   const mobileMenuButton = useRef(null);
   const utilityReturnTarget = useRef(null);
@@ -156,17 +148,6 @@ const TopMenu = () => {
       return;
     }
     setRecoveryOpen(true);
-  };
-  const openSecurityKey = (event) => {
-    rememberUtilityTrigger(event);
-    closeMobileNav();
-    if (routedUtility) {
-      navigate("/account/security-key", {
-        state: { taskReturn: location.pathname + location.search },
-      });
-      return;
-    }
-    setSecurityKeyOpen(true);
   };
   const openUpdate = (event) => {
     rememberUtilityTrigger(event);
@@ -245,7 +226,6 @@ const TopMenu = () => {
       ? [{ id: "settings", label: t("topMenu.settings"), icon: Gear, action: openSettings }]
       : []),
     { id: "password", label: t("auth.changePassword"), icon: Key, action: openPassword },
-    { id: "security-key", label: t("auth.securityKey"), icon: Key, action: openSecurityKey },
     { id: "recovery", label: t("auth.recoveryTitle"), icon: Key, action: openRecovery },
     ...(updateAvailable
       ? [
@@ -478,7 +458,6 @@ const TopMenu = () => {
       {admin && <SettingsModal open={settingsOpen} onClose={() => closeUtility(setSettingsOpen)} />}
       <PasswordChangeDialog open={passwordOpen} onClose={() => closeUtility(setPasswordOpen)} />
       <RecoveryCodeDialog open={recoveryOpen} onClose={() => closeUtility(setRecoveryOpen)} />
-      <SecurityKeyDialog open={securityKeyOpen} onClose={() => closeUtility(setSecurityKeyOpen)} />
       <UpdateDialog open={updateOpen} onClose={() => closeUtility(setUpdateOpen)} />
     </>
   );

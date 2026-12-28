@@ -1,4 +1,3 @@
-mod biometric;
 mod clipboard;
 mod commands;
 mod extension;
@@ -12,7 +11,6 @@ mod lock_windows;
 mod menu;
 mod native;
 mod protocol;
-mod security_key;
 mod server;
 mod sidecar;
 mod updates;
@@ -78,17 +76,9 @@ fn core_config(app: &tauri::AppHandle) -> Result<CoreConfig, Box<dyn std::error:
             "TMP",
             "LOCALAPPDATA",
             "USERPROFILE",
-            "NEDRA_SECURITY_KEY_RP_ID",
-            "WEBAUTHN_RP_IDS",
         ]
     } else {
-        vec![
-            "HOME",
-            "TMPDIR",
-            "LANG",
-            "NEDRA_SECURITY_KEY_RP_ID",
-            "WEBAUTHN_RP_IDS",
-        ]
+        vec!["HOME", "TMPDIR", "LANG"]
     };
     let env = names
         .into_iter()
@@ -123,18 +113,9 @@ pub fn run() {
         native::backup_import,
         native::save_file,
         native::open_external,
-        biometric::biometric_available,
-        biometric::biometric_status,
-        biometric::biometric_login_options,
-        biometric::biometric_enroll,
-        biometric::biometric_login,
-        biometric::biometric_remove,
         updates::update_check,
         updates::update_install,
         updates::update_cancel,
-        security_key::security_key_register,
-        security_key::security_key_answer,
-        security_key::security_key_cancel,
         extension::extension_status,
         extension::extension_set_enabled,
         extension::extension_unpair,
@@ -159,7 +140,6 @@ pub fn run() {
             });
             app.manage(supervisor);
             app.manage(native::Files::default());
-            app.manage(security_key::SecurityKeys::new(core_config(&handle)?));
 
             match extension::Extension::start(&handle) {
                 Ok(extension) => {

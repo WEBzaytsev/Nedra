@@ -239,8 +239,8 @@
   "ui_unlock_in_nedra": {
     "message": "Разблокировать в Nedra"
   },
-  "ui_unlock_it_in_the_app_with_your_master_password_security_key_or_touch_id": {
-    "message": "Разблокируйте её в приложении мастер-паролем, ключом безопасности или Touch ID."
+  "ui_unlock_it_in_the_app_with_your_master_password": {
+    "message": "Разблокируйте её в приложении мастер-паролем."
   },
   "ui_unlocked": {
     "message": "Разблокировано"
@@ -253,9 +253,6 @@
   },
   "ui_use_the_nedra_app": {
     "message": "Использовать приложение Nedra"
-  },
-  "ui_use_this_for_a_security_key_passkey_or_touch_id": {
-    "message": "Используйте этот вариант для ключа безопасности, passkey или Touch ID."
   },
   "ui_username": {
     "message": "Имя пользователя"
@@ -337,7 +334,7 @@
     "message": "Расширение общается с приложением напрямую через браузер, без сети. В Nedra откройте «Настройки» → «Расширение браузера» и разрешите подключение."
   },
   "ui_unlock_with_app": {
-    "message": "Откройте хранилище в приложении с помощью пароля, аппаратного ключа или Touch ID."
+    "message": "Откройте хранилище в приложении с помощью пароля."
   },
   "ui_server_https": {
     "message": "Ваше хранилище на сервере по HTTPS."

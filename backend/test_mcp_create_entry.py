@@ -36,7 +36,7 @@ class McpCreateEntryTests(unittest.IsolatedAsyncioTestCase):
         self.sessions = VaultSessions(idle_timeout_ms=60_000)
 
         async with self.database.transaction() as session:
-            auth = AuthCRUD(session, self.sessions, self.database)
+            auth = AuthCRUD(session, self.sessions)
             bootstrap = await auth.bootstrap("admin", self.admin_password)
             assert bootstrap.session_token is not None
             admin = await auth.context(bootstrap.session_token)
@@ -96,7 +96,7 @@ class McpCreateEntryTests(unittest.IsolatedAsyncioTestCase):
 
     async def _login(self, username: str, password: str) -> AuthContext:
         async with self.database.transaction() as session:
-            auth = AuthCRUD(session, self.sessions, self.database)
+            auth = AuthCRUD(session, self.sessions)
             response = await auth.login(username, password)
             assert response.valid and response.session_token is not None
             return await auth.context(response.session_token)

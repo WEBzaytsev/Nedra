@@ -1,6 +1,6 @@
 [project]
 name = "nedra-server"
-version = "5.0.8"
+version = "6.0.0"
 description = "Nedra Password Manager API"
 requires-python = ">=3.13,<3.15"
 dependencies = [
@@ -17,7 +17,7 @@ dependencies = [
     "typer>=0.29.1",
     "httpx>=0.28.0",
     "mcp>=2.0.0,<3",
-    "fido2>=2.2.1",
+    "publicsuffixlist>=1.0.2",
 ]
 
 [dependency-groups]

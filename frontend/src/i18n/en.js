@@ -82,36 +82,6 @@ const en = {
     newPassword: "New password",
     changePassword: "Change password",
     changePasswordTitle: "Change your password",
-    securityKey: "Security key",
-    securityKeyAdd: "Add security key",
-    securityKeyRetry: "Retry loading",
-    securityKeyDefaultName: "Security key",
-    securityKeyDescription:
-      "Use a PRF-capable security key for sign-in and sensitive changes. Recovery codes are removed when you enable it.",
-    securityKeyDisable: "Disable security key",
-    securityKeyDisableDescription:
-      "Disabling requires your current password and this physical key, signs out every session, and does not restore a recovery code.",
-    securityKeyRemove: "Remove key",
-    securityKeyRemoveConfirm:
-      "Remove security key “{{name}}”? Confirm with your password and security key.",
-    securityKeyName: "Key name",
-    deviceUnlock: "Device unlock",
-    touchId: "Touch ID",
-    deviceUnlockAdd: "Add device unlock",
-    deviceUnlockRemove: "Remove device",
-    deviceUnlockRemoveConfirm: "Remove device “{{name}}”? You will need to sign in again.",
-    deviceUnlockName: "Device name",
-    deviceUnlockPasswordInterval: "Ask for your password",
-    deviceUnlockPasswordIntervalOption: "Every {{days}} days",
-    deviceUnlockPasswordIntervalHint: "This keeps your password fresh.",
-    deviceUnlockPasswordRequired:
-      "Enter your password to unlock this vault; device unlock needs a fresh password confirmation.",
-    deviceUnlockUnavailable:
-      "Device unlock needs Touch ID in the macOS app or a PRF-capable platform authenticator over HTTPS or localhost.",
-    securityKeyPin: "Security key PIN",
-    securityKeyPinHint: "Enter the PIN of the physical key, not your Nedra password.",
-    securityKeyPinInvalid: "That PIN is not right. Try again.",
-    securityKeyTouch: "Touch your security key to continue.",
     recoveryTitle: "Recovery code",
     recoveryDescription:
       "A recovery code can reset your password. It is shown once; store it offline.",
@@ -758,7 +728,7 @@ Object.assign(en.users, {
   resetPassword: "Reset password",
   resetPasswordFor: "Reset password for {{username}}",
   resetPasswordDescription:
-    "Confirm your current administrator password. This ends the user's current sessions, removes their device and hardware-key unlocks, and requires a temporary-password change at login.",
+    "Confirm your current administrator password. This ends the user's current sessions and requires a temporary-password change at login.",
   deleteConfirm: "Delete {{username}}?",
   configureService: "Configure MCP access",
   configureServiceFor: "MCP access for {{username}}",

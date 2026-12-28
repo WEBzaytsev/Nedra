@@ -6,7 +6,7 @@ import sys
 import time
 from pathlib import Path
 
-CORE_VERSION = "5.0.8"
+CORE_VERSION = "6.0.0"
 
 
 async def serve(proto_in, proto_out, data_dir, applied, started):
@@ -48,16 +48,11 @@ def main(started):
     os.environ["CRYPTOGRAPHY_OPENSSL_NO_LEGACY"] = "1"
     parser = argparse.ArgumentParser(prog="nedra-core")
     parser.add_argument("--data-dir", type=Path)
-    parser.add_argument("--security-key", action="store_true")
     parser.add_argument("--version", action="store_true")
     args = parser.parse_args()
     if args.version:
         print(CORE_VERSION)
         return 0
-    if args.security_key:
-        from .security_key import run
-
-        return run()
     if not args.data_dir or not args.data_dir.is_absolute():
         parser.error("an absolute --data-dir supplied by the shell is required")
     if os.name != "nt":

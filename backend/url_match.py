@@ -5,7 +5,7 @@ from functools import cache
 from urllib.parse import urlsplit
 
 import idna
-from fido2 import rpid
+from publicsuffixlist import PSLFILE
 
 _SCHEME = re.compile(r"^([A-Za-z][A-Za-z0-9+.\-]*):(.*)$", re.DOTALL)
 _PORT_ONLY = re.compile(r"^\d+(?:[/?#]|$)")
@@ -116,7 +116,7 @@ def _suffix_rules() -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
     plain: set[str] = set()
     wildcard: set[str] = set()
     exception: set[str] = set()
-    with open(rpid.tld_fname, encoding="utf-8") as listing:
+    with open(PSLFILE, encoding="utf-8") as listing:
         for line in listing:
             rule = line.strip()
             if not rule or rule.startswith("//"):

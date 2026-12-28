@@ -10,11 +10,9 @@ from crud.access import AuthorizedAttachmentCRUD, AuthorizedPasswordCRUD, EntryA
 from crud.auth import AuthContext, AuthCRUD
 from crud.backup import BackupCRUD
 from crud.damage import DamageCRUD
-from crud.device_unlock import DeviceUnlockCRUD
 from crud.engine import Database
 from crud.extension import ExtensionCRUD
 from crud.master_password import MasterPasswordCRUD
-from crud.security_factor import SecurityFactorCRUD
 from crud.settings import SettingsCRUD
 from crud.vault_access import SessionToken, VaultAccess
 from errors import Forbidden, InvalidRequest, SessionRequired
@@ -73,11 +71,9 @@ async def get_master_password_crud(session: SessionDep) -> MasterPasswordCRUD:
 
 
 async def get_auth_crud(
-    session: SessionDep,
-    vault_sessions: VaultSessionsDep,
-    database: Annotated[Database, Depends(get_database)],
+    session: SessionDep, vault_sessions: VaultSessionsDep
 ) -> AuthCRUD:
-    return AuthCRUD(session, vault_sessions, database)
+    return AuthCRUD(session, vault_sessions)
 
 
 async def get_settings_crud(
@@ -86,25 +82,7 @@ async def get_settings_crud(
     return SettingsCRUD(session, vault_sessions)
 
 
-async def get_security_factor_crud(
-    request: Request, session: SessionDep, vault_sessions: VaultSessionsDep
-) -> SecurityFactorCRUD:
-    return SecurityFactorCRUD(
-        session, request.app.state.security_challenges, vault_sessions
-    )
-
-
-async def get_device_unlock_crud(
-    request: Request, session: SessionDep, vault_sessions: VaultSessionsDep
-) -> DeviceUnlockCRUD:
-    return DeviceUnlockCRUD(
-        session, request.app.state.security_challenges, vault_sessions
-    )
-
-
 AuthCRUDDep = Annotated[AuthCRUD, Depends(get_auth_crud)]
-SecurityFactorCRUDDep = Annotated[SecurityFactorCRUD, Depends(get_security_factor_crud)]
-DeviceUnlockCRUDDep = Annotated[DeviceUnlockCRUD, Depends(get_device_unlock_crud)]
 
 
 async def get_vault_access(

@@ -77,7 +77,7 @@ messages to the running app over a local channel only your user account can open
 After that the extension fills whenever the app is unlocked:
 
 - **Nedra is locked**: the popup offers **Unlock Nedra**, which brings the app
-  forward. Unlock there (master password, security key or Touch ID), then open the
+  forward. Unlock there (master password), then open the
   popup again. The extension never sees your master password.
 - **Nedra isn't running**: **Open Nedra** starts it.
 - **Lock** in the popup locks the app. Locking the app (or its inactivity timeout)
@@ -138,9 +138,7 @@ refuses an out-of-order counter or failed authentication.
 2. Click the toolbar button and unlock:
    - **Master password** in the popup (it is browser UI, never part of a page), or
    - **Unlock in Nedra**: a tab with your vault opens; unlock there as usual
-     (security key, passkey, Touch ID) and confirm **Connect <browser> to this vault?**.
-     Vaults that require a security key always use this way, because a security key
-     cannot answer for your vault from inside an extension.
+     and confirm **Connect <browser> to this vault?**.
 
 The extension stays unlocked until your vault's **inactivity timeout** (Settings →
 General), at most 12 hours, until you lock it (🔒 in the popup), until you disconnect it
@@ -271,7 +269,6 @@ browser profile with `extension/dist/chromium` after the build.
   address under **API on another address?**.
 - **"Nedra needs an update"**: the server is older than the extension's routes
   (before 3.6.0). Update it (docs/UPDATING.md).
-- **"This vault needs a security key"**: use **Unlock in Nedra**.
 - **The handoff tab says the extension did not answer**: open the popup and choose
   **Unlock in Nedra** again; a request expires after 5 minutes and works once.
 - **Nothing was filled**: the popup says why (no fields, hidden fields, a frame, a
