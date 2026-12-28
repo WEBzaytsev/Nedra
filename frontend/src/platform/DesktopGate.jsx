@@ -32,6 +32,7 @@ export default function DesktopGate({ children }) {
   const [invalid, setInvalid] = useState(false);
   const [saved, setSaved] = useState(false);
   const [forgetting, setForgetting] = useState(false);
+  const [matchCode, setMatchCode] = useState("");
   const headingRef = useRef(null);
   const addressRef = useRef(null);
   const screenRef = useRef("loading");
@@ -183,6 +184,7 @@ export default function DesktopGate({ children }) {
       if (!["opening", "open", "failed", "closed"].includes(payload.state)) return;
       if (operation.current.busy === "disconnect" && payload.state !== "closed") return;
       setServerState(payload.state);
+      setMatchCode(payload.state === "opening" ? (payload.code ?? "") : "");
       if (payload.state === "closed" || payload.state === "failed") {
         if (operation.current.busy === "connect") {
           operation.current.id += 1;
@@ -425,6 +427,12 @@ export default function DesktopGate({ children }) {
                   </Text>
                 </Flex>
 
+                {serverState === "opening" && matchCode && (
+                  <Flex direction="column" gap="spacing-1" role="status">
+                    <Text color="secondary">{t("desktopGate.matchCode")}</Text>
+                    <Text variant="display-2">{matchCode}</Text>
+                  </Flex>
+                )}
                 <Button
                   type="submit"
                   view="action"
@@ -447,17 +455,6 @@ export default function DesktopGate({ children }) {
             >
               {t(remoteOpen ? "desktopGate.changeVault" : "desktopGate.back")}
             </Button>
-            {saved && (
-              <Button
-                type="button"
-                size="xl"
-                view="outlined-danger"
-                disabled={Boolean(busy)}
-                onClick={() => setForgetting(true)}
-              >
-                {t("desktopGate.forget")}
-              </Button>
-            )}
             {saved && (
               <Button
                 type="button"

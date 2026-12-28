@@ -58,5 +58,7 @@ test("maps shell errors to a user-facing outcome", () => {
   assert.equal(serverFailure("Update Microsoft Edge WebView2"), "webviewUnavailable");
   assert.equal(serverFailure("address_changed"), "addressChanged");
   assert.equal(serverFailure("revoked"), "revoked");
+  assert.equal(serverFailure("Desktop access was denied"), "denied");
+  assert.equal(serverFailure("The approval request expired"), "expired");
   assert.equal(serverFailure("offline"), "serverFailed");
 });

@@ -6,6 +6,8 @@ export const serverFailure = (reason) => {
   if (text.includes("WebView2")) return "webviewUnavailable";
   if (text.includes("address_changed")) return "addressChanged";
   if (text.includes("revoked")) return "revoked";
+  if (text.includes("was denied")) return "denied";
+  if (text.includes("request expired")) return "expired";
   return "serverFailed";
 };
 
