@@ -49,7 +49,7 @@ async def login(
     body: LoginPayload,
     crud: AuthCRUDDep,
 ) -> AuthResponse:
-    return await crud.login(body.username, body.password, body.ticket)
+    return await crud.login(body.username, body.password, body.window)
 
 
 @router.post("/recover", response_model=RecoveryAuthResponse)
@@ -58,7 +58,7 @@ async def recover_password(
     request: Request, body: RecoverPasswordPayload, crud: AuthCRUDDep
 ) -> RecoveryAuthResponse:
     return await crud.recover_password(
-        body.username, body.recovery_code, body.new_password
+        body.username, body.recovery_code, body.new_password, body.window
     )
 
 

@@ -16,6 +16,8 @@ from schemas import (
     DesktopConnectionStatus,
     DesktopTicket,
     DesktopTicketRequest,
+    DesktopWindow,
+    DesktopWindowRequest,
     SimpleDetailSchema,
     VaultLock,
 )
@@ -105,6 +107,14 @@ async def ticket_connection(
 ) -> DesktopTicket:
     ticket, grant = await crud.exchange_grant(body.connection_id, body.grant)
     return DesktopTicket(ticket=ticket, grant=grant)
+
+
+@router.post("/connections/window", response_model=DesktopWindow)
+@limiter.limit(rate("60/hour"))
+async def window_connection(
+    request: Request, body: DesktopWindowRequest, crud: ConnectionsCRUDDep
+) -> DesktopWindow:
+    return DesktopWindow(window=crud.open_window(body.ticket))
 
 
 @router.post("/connections/revoke", response_model=SimpleDetailSchema)

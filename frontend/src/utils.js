@@ -3,7 +3,7 @@ import { IS_DESKTOP } from "./platform";
 let desktopSession = null;
 const SESSION = "nedraSession";
 const USER = "nedraUser";
-export const DESKTOP_TICKET = "nedraDesktopTicket";
+export const DESKTOP_WINDOW = "nedraDesktopWindow";
 
 export const LOGOUT_NOTICE = "logout_notice";
 

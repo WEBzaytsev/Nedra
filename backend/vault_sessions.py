@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Literal, NamedTuple
 
-from errors import SessionRequired, WrongScope
+from errors import ConnectionRevoked, SessionRequired, WrongScope
 from helpers import VaultKey
 
 DesktopHandoffState = Literal["pending", "approved", "denied", "expired", "unavailable"]
@@ -26,6 +26,7 @@ DESKTOP_HANDOFF_TTL_MS = 5 * 60 * 1000
 TICKET_TTL_MS = 60 * 1000
 
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{43}", re.ASCII)
+_WINDOW_ENDED = "This window lost its connection. Close it and open Nedra again."
 _ENDED = "Your session expired or was locked. Unlock the vault again."
 
 
@@ -111,6 +112,12 @@ class _Ticket:
 
 
 @dataclass(frozen=True, slots=True)
+class _Window:
+    connection_id: str
+    user_id: int
+
+
+@dataclass(frozen=True, slots=True)
 class SessionInfo:
     idle_timeout_ms: int
     expires_in_ms: int
@@ -139,6 +146,7 @@ class VaultSessions:
         self._handoffs: dict[bytes, _ExtensionHandoff] = {}
         self._desktop_handoffs: dict[bytes, _DesktopHandoff] = {}
         self._tickets: dict[bytes, _Ticket] = {}
+        self._windows: dict[bytes, _Window] = {}
         self._lock = threading.Lock()
 
     @property
@@ -381,16 +389,39 @@ class VaultSessions:
             self._tickets[_digest(ticket)] = _Ticket(connection_id, user_id, now)
         return ticket
 
-    def redeem_ticket(self, ticket: str, user_id: int) -> str | None:
+    def open_window(self, ticket: str) -> str | None:
+        """Trade a ticket for the key that binds one Desktop window to its connection.
+
+        The key opens nothing by itself and replaces the connection's previous
+        window key, so the table holds one entry per connection.
+        """
         now = self._clock()
-        digest = _digest(ticket)
         with self._lock:
             self._drop_expired(now)
-            pending = self._tickets.get(digest)
-            if pending is None or pending.user_id != user_id:
+            pending = self._tickets.pop(_digest(ticket), None)
+            if pending is None:
                 return None
-            del self._tickets[digest]
-            return pending.connection_id
+            self._windows = {
+                digest: window
+                for digest, window in self._windows.items()
+                if window.connection_id != pending.connection_id
+            }
+            key = secrets.token_urlsafe(TOKEN_BYTES)
+            self._windows[_digest(key)] = _Window(
+                pending.connection_id, pending.user_id
+            )
+            return key
+
+    def window_connection(self, key: str, user_id: int) -> str | None:
+        """The connection a window key belongs to; None for another user's name.
+
+        Raises ConnectionRevoked when the key is unknown (revoked or server restarted).
+        """
+        with self._lock:
+            window = self._windows.get(_digest(key))
+        if window is None:
+            raise ConnectionRevoked(_WINDOW_ENDED)
+        return window.connection_id if window.user_id == user_id else None
 
     def bind_connection(self, token: str, connection_id: str) -> None:
         with self._lock:
@@ -422,6 +453,9 @@ class VaultSessions:
             for digest, ticket in list(self._tickets.items()):
                 if ticket.connection_id == connection_id:
                     del self._tickets[digest]
+            for digest, window in list(self._windows.items()):
+                if window.connection_id == connection_id:
+                    del self._windows[digest]
 
     def _open(
         self,
@@ -560,6 +594,7 @@ class VaultSessions:
             self._handoffs.clear()
             self._desktop_handoffs.clear()
             self._tickets.clear()
+            self._windows.clear()
             return count
 
     def revoke_user(self, user_id: int) -> int:
@@ -580,6 +615,9 @@ class VaultSessions:
             for digest, ticket in list(self._tickets.items()):
                 if ticket.user_id == user_id:
                     del self._tickets[digest]
+            for digest, window in list(self._windows.items()):
+                if window.user_id == user_id:
+                    del self._windows[digest]
             return len(matching)
 
     def revoke_user_except(self, user_id: int, token: str) -> int:

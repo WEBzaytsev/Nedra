@@ -111,8 +111,11 @@ struct Grant {
 
 const KEYRING_SERVICE: &str = "nedra-desktop";
 const REVOKED: &str = "Desktop access was revoked";
+// The frontend maps this token to the "server address changed" message.
+const ADDRESS_CHANGED: &str = "address_changed";
 // Locks the server window's vault session before the window goes away.
 const LOCK_SERVER_SESSION: &str = "fetch('/api/master_password/lock',{method:'POST',keepalive:true,headers:{'x-nedra-session':sessionStorage.getItem('nedraSession')??''}}).catch(()=>{})";
+const LOCK_GRACE: Duration = Duration::from_millis(500);
 
 fn emit_status(
     app: &tauri::AppHandle,
@@ -523,7 +526,7 @@ async fn sign_in_ticket(
         }))
         .send()
         .await
-        .map_err(|_| "The server is unreachable or its certificate is invalid")?;
+        .map_err(|_| ADDRESS_CHANGED)?;
     if response.status() == reqwest::StatusCode::UNAUTHORIZED {
         wipe_grant(target).await;
         return Err(REVOKED.into());
@@ -568,6 +571,20 @@ fn lock_server_window(app: &tauri::AppHandle) {
     if let Some(server) = app.get_webview_window("server") {
         let _ = server.eval(LOCK_SERVER_SESSION);
     }
+}
+
+// Every way of closing the server window ends its session on the server first.
+pub fn server_close_requested(app: &tauri::AppHandle) {
+    let Some(server) = app.get_webview_window("server") else {
+        return;
+    };
+    let _ = server.hide();
+    lock_server_window(app);
+    std::thread::spawn(move || {
+        // The request is lost if the webview goes away before sending it.
+        std::thread::sleep(LOCK_GRACE);
+        let _ = server.destroy();
+    });
 }
 
 #[tauri::command]
@@ -627,6 +644,15 @@ pub async fn server_connect(
                 .finalize
                 .lock()
                 .map_err(|_| "Server connection state unavailable")?;
+            // The next launch must not open the browser for a new approval by itself.
+            let _ = save(
+                &app,
+                &ServerChoice {
+                    origin: Some(target.to_string()),
+                    selected: false,
+                    device_id: Some(device_id),
+                },
+            );
             if runtime.finish(generation) {
                 emit_status(&app, "closed", Some(&target), None);
             }
@@ -715,7 +741,6 @@ fn disconnect(app: &tauri::AppHandle) -> Result<ServerChoice, String> {
         .lock()
         .map_err(|_| "Server connection state unavailable")?;
     runtime.cancel();
-    lock_server_window(app);
     let choice = load(app);
     let had_window = if let Some(server) = app.get_webview_window("server") {
         let _ = server.close();
@@ -793,7 +818,6 @@ pub fn disconnect_on_lock(app: &tauri::AppHandle) {
         return;
     };
     let was_opening = runtime.cancel();
-    lock_server_window(app);
     let had_window = if let Some(server) = app.get_webview_window("server") {
         let _ = server.close();
         true

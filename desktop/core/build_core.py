@@ -5,6 +5,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -92,6 +93,9 @@ def main() -> int:
     executable = core_dir / (
         "nedra-core.exe" if sys.platform == "win32" else "nedra-core"
     )
+    # A module missing from the lock file only fails when the packaged core starts.
+    with tempfile.TemporaryDirectory() as data:
+        run([str(executable), "--data-dir", data], stdin=subprocess.DEVNULL, timeout=120)
     freeze = subprocess.run(
         [str(venv_python(venv)), "-m", "pip", "freeze"], capture_output=True, text=True
     )
