@@ -257,14 +257,6 @@ class CoreServer:
                 status, response_headers, response_body = await extension.call(
                     self.app, request
                 )
-            elif isinstance(request, dict) and str(request.get("native")).startswith(
-                "biometric_"
-            ):
-                from . import biometric
-
-                status, response_headers, response_body = await biometric.call(
-                    self.app, request, body
-                )
             elif isinstance(request, dict):
                 from . import native_files
 

@@ -142,7 +142,4 @@ fn reset_renderer_state(app: &tauri::AppHandle) {
     if let Some(extension) = app.try_state::<Arc<crate::extension::Extension>>() {
         extension.on_lock();
     }
-    if let Some(keys) = app.try_state::<Arc<crate::security_key::SecurityKeys>>() {
-        keys.cancel();
-    }
 }
