@@ -671,7 +671,7 @@ pub async fn server_connect(
                 },
             );
             if runtime.finish(generation) {
-                emit_status(&app, "closed", Some(&target), None);
+                emit_status(&app, "failed", Some(&target), Some(&error));
             }
             return Err(error);
         }
@@ -702,6 +702,8 @@ pub async fn server_connect(
         .title(format!("Nedra — {}", target.host_str().unwrap_or_default()))
         .inner_size(1100.0, 800.0)
         .min_inner_size(640.0, 560.0)
+        // Without centering, the default window offset pushes the bottom below the work area.
+        .center()
         .prevent_overflow()
         .incognito(true)
         .on_navigation({

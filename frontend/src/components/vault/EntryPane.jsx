@@ -278,11 +278,8 @@ const EntryPane = ({ folder, findings }) => {
 
   useEffect(() => {
     if (entry) shown.current = pane.entry;
-    else if (gone) {
-      // The open entry was moved to the trash: return to the list.
-      shown.current = null;
-      pane.close();
-    }
+    // The open entry was moved to the trash: return to the list.
+    else if (gone) pane.close();
   }, [entry, gone, pane]);
 
   if (pane.entry === "new")
