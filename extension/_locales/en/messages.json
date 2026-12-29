@@ -131,9 +131,6 @@
   "ui_keyboard_shortcuts": {
     "message": "Keyboard shortcuts"
   },
-  "ui_leave_empty_when_the_api_is_at": {
-    "message": "Leave empty when the API is at"
-  },
   "ui_loading": {
     "message": "Loading"
   },
@@ -251,9 +248,6 @@
   "ui_your_nedra_server": {
     "message": "Your Nedra server"
   },
-  "ui_your_secrets_stay_in_the_dark": {
-    "message": "Your secrets stay in the dark."
-  },
   "ui_timeout_vault": {
     "message": "your vault's inactivity timeout"
   },
@@ -360,9 +354,6 @@
   },
   "ui_verify_install": {
     "message": "Installed from a file? Check it against SHA256SUMS from the GitHub release:"
-  },
-  "ui_reproducible_build": {
-    "message": "The build is reproducible; see docs/EXTENSION.md."
   },
   "ui_api_hint": {
     "message": "Leave empty when the API is at /api on the vault address (the usual reverse proxy setup). The Docker defaults are UI on port 3000 and API on port 8000."

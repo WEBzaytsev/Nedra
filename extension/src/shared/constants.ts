@@ -17,7 +17,6 @@ export const HANDOFF_TTL_MS = 5 * 60 * 1000;
 export const CLIPBOARD_CLEAR_MS = 30_000;
 export const BADGE_MS = 2_000;
 
-export const BRIDGE_SCRIPT_ID = "nedra-vault-bridge";
 export const SESSION_MESSAGE = "nedra:extension-session";
 export const DENIED_MESSAGE = "nedra:extension-denied";
 export const CONNECTED_MESSAGE = "nedra:extension-connected";

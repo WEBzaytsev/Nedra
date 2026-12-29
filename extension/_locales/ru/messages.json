@@ -131,9 +131,6 @@
   "ui_keyboard_shortcuts": {
     "message": "Сочетания клавиш"
   },
-  "ui_leave_empty_when_the_api_is_at": {
-    "message": "Оставьте пустым, если API находится по адресу"
-  },
   "ui_loading": {
     "message": "Загрузка"
   },
@@ -251,9 +248,6 @@
   "ui_your_nedra_server": {
     "message": "Ваш сервер Nedra"
   },
-  "ui_your_secrets_stay_in_the_dark": {
-    "message": "Ваши секреты остаются в темноте."
-  },
   "ui_timeout_vault": {
     "message": "время бездействия, заданное в хранилище"
   },
@@ -360,9 +354,6 @@
   },
   "ui_verify_install": {
     "message": "Установили из файла? Сверьте его с SHA256SUMS из выпуска на GitHub:"
-  },
-  "ui_reproducible_build": {
-    "message": "О воспроизводимой сборке см. docs/EXTENSION.md."
   },
   "ui_api_hint": {
     "message": "Оставьте поле пустым, если API доступен по пути /api на адресе хранилища."

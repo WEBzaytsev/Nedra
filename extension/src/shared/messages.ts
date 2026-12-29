@@ -1,4 +1,4 @@
-import { BROWSERS, HANDOFF_REDEEM_PATTERN, type BrowserName, TOKEN_PATTERN } from "./constants";
+import { HANDOFF_REDEEM_PATTERN, TOKEN_PATTERN } from "./constants";
 
 type Shape = Record<string, "string" | "number" | "boolean" | "string?" | "id" | "tab">;
 
@@ -91,9 +91,6 @@ export const parseMessage = (raw: unknown): Message | null => {
   if (type === "handoff-denied" && !TOKEN_PATTERN.test(record.request as string)) return null;
   return record as Message;
 };
-
-export const isBrowserName = (value: unknown): value is BrowserName =>
-  typeof value === "string" && (BROWSERS as readonly string[]).includes(value);
 
 export interface Login {
   id: number;
