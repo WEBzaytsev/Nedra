@@ -17,7 +17,7 @@ from one of two places, chosen in its settings:
 
 - **The Nedra app on this computer** (3.7.0 and later): through your browser's
   native messaging, never over the network. See [Desktop mode](#desktop-mode).
-- **Your Nedra server** (Docker edition, 3.6.0 and later).
+- **Your Nedra server** (Docker edition, 6.2.0 and later).
 
 ## Install
 
@@ -135,10 +135,12 @@ refuses an out-of-order counter or failed authentication.
    - When the API is not at `/api` on the same address (the Docker defaults put the UI on
      port 3000 and the API on 8000), open **API on another address?** and enter it, for
      example `http://localhost:8000`.
-2. Click the toolbar button and unlock:
-   - **Master password** in the popup (it is browser UI, never part of a page), or
-   - **Unlock in Nedra**: a tab with your vault opens; unlock there as usual
-     and confirm **Connect <browser> to this vault?**.
+2. A tab with your Nedra opens. Sign in if it asks and choose **Allow**. The tab closes, and
+   the extension is connected and unlocked. **Deny**, closing the tab or waiting 5 minutes
+   leaves the browser without access.
+
+Later, when the extension is locked, click the toolbar button and enter your username and
+master password in the popup (it is browser UI, never part of a page).
 
 The extension stays unlocked until your vault's **inactivity timeout** (Settings →
 Auto-lock), at most 12 hours, until you lock it (🔒 in the popup), until you disconnect it
@@ -147,16 +149,16 @@ changes, or until the browser or the server restarts.
 
 ### Connections and revoking a browser
 
-The first unlock from a browser adds it to **Connections** in your Nedra web
+Allowing a browser adds it to **Connections** in your Nedra web
 app, named after the browser. The row stays there across browser and server restarts and
 shows **Password needed** while no session is open and **Active** while one is. It holds no
 secret: the extension still keeps only its session token, and every unlock still asks
 for the master password.
 
-**Revoke** a browser there to end its open session at once; the extension then asks for the
-username and master password. Unlocking again replaces the revoked row with a new connection.
-A revoked row that is not used again stays listed for 30 days. To keep out someone who
-knows the master password, change the password as well. **Revoke all others** does the same for every connection except the one you are
+**Revoke** a browser there to end its open session at once. The username and master password
+no longer unlock it: connect it again from the extension and choose **Allow** in Nedra, which
+replaces the revoked row. A revoked row that is not used again stays listed for 30 days.
+**Revoke all others** does the same for every connection except the one you are
 using. An administrator reset or deactivation of your account revokes all your
 connections; changing your own password does not.
 
@@ -278,9 +280,9 @@ node scripts/verify.mjs ~/Downloads/SHA256SUMS
 - **"No Nedra API at …"**: the API is not at `/api` on that address. Enter the API's
   address under **API on another address?**.
 - **"Nedra needs an update"**: the server is older than the extension's routes
-  (before 3.6.0). Update it (docs/UPDATING.md).
-- **The handoff tab says the extension did not answer**: open the popup and choose
-  **Unlock in Nedra** again; a request expires after 5 minutes and works once.
+  (before 6.2.0). Update it (docs/UPDATING.md).
+- **The Nedra tab says the extension did not answer, or the request is invalid**: choose
+  **Connect** in the extension again; a request expires after 5 minutes and works once.
 - **Nothing was filled**: the popup says why (no fields, hidden fields, a frame, a
   sign-up form). Copy the password instead.
 - **"Turn on browser extensions in Nedra"**: the app's **Allow browser

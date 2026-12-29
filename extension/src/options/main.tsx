@@ -23,6 +23,26 @@ const Connection = ({ status, reload }: { status: Status; reload: () => void }) 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
 
+  const pending = status.handoffPending;
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(reload, 1000);
+    return () => clearInterval(timer);
+  }, [pending, reload]);
+
+  const openApproval = async () => {
+    setMessage(null);
+    try {
+      await send({ type: "handoff" });
+    } catch (err) {
+      setMessage({
+        text: err instanceof Error ? err.message : t("ui_error_could_not_open_nedra"),
+        bad: true,
+      });
+    }
+    reload();
+  };
+
   const connect = async (event: Event) => {
     event.preventDefault();
     setMessage(null);
@@ -55,23 +75,21 @@ const Connection = ({ status, reload }: { status: Status; reload: () => void }) 
       if (next.phase === "too-old") {
         await drop(notNeededBy(origins, held));
         setMessage({ text: next.error ?? t("ui_update_first"), bad: true });
+        setBusy(false);
         return;
       }
       await drop(notNeededBy(held, origins));
-      setMessage({
-        text: t("ui_connected_open"),
-        bad: false,
-      });
-      reload();
     } catch (err) {
       await drop(notNeededBy(origins, held));
+      setBusy(false);
       setMessage({
         text: err instanceof Error ? err.message : t("ui_error_could_not_connect"),
         bad: true,
       });
-    } finally {
-      setBusy(false);
+      return;
     }
+    await openApproval();
+    setBusy(false);
   };
 
   const disconnect = async () => {
@@ -94,67 +112,87 @@ const Connection = ({ status, reload }: { status: Status; reload: () => void }) 
     }
   };
 
-  const connected = status.mode === "server" && status.phase !== "setup";
+  const server = status.mode === "server";
+  const approved = server && ["unlocked", "locked", "offline"].includes(status.phase);
   return (
     <section aria-labelledby="connection">
       <h2 id="connection">{t("ui_connection")}</h2>
-      {connected ? (
-        <div class="row">
-          <span class={`status ${status.phase === "unlocked" ? "on" : ""}`}>
-            {status.phase === "unlocked"
-              ? t("ui_unlocked")
-              : status.phase === "locked"
-                ? t("ui_locked")
-                : t("ui_not_reachable")}
-          </span>
-          <code>{status.vault}</code>
-        </div>
-      ) : (
-        <p>
-          {t(
-            "ui_connect_to_your_own_nedra_server_the_extension_asks_your_browser_for_access_to_that_one_address_only"
-          )}
-        </p>
+      {pending && (
+        <>
+          <p role="status">{t("ui_approve_in_tab", status.vault ?? "")}</p>
+          <div class="buttons">
+            <button class="button primary" type="button" onClick={() => void openApproval()}>
+              {t("ui_open_again")}
+            </button>
+            <button
+              class="button"
+              type="button"
+              onClick={() => void send({ type: "cancel-handoff" }).finally(reload)}
+            >
+              {t("ui_cancel")}
+            </button>
+          </div>
+        </>
       )}
-      <form onSubmit={connect}>
-        <label for="vault">{t("ui_vault_address")}</label>
-        <input
-          id="vault"
-          class="field mono"
-          placeholder="https://vault.example.com"
-          value={vault}
-          autoFocus={!connected}
-          spellcheck={false}
-          onInput={(e) => setVault((e.target as HTMLInputElement).value)}
-        />
-        <details open={Boolean(api)}>
-          <summary>{t("ui_api_on_another_address")}</summary>
-          <label for="api">{t("ui_api_address")}</label>
-          <input
-            id="api"
-            class="field mono"
-            placeholder={
-              serverOrigin(vault)
-                ? `${vault.replace(/\/+$/, "")}/api`
-                : "https://vault.example.com:8000/api"
-            }
-            value={api}
-            spellcheck={false}
-            onInput={(e) => setApi((e.target as HTMLInputElement).value)}
-          />
-          <p style={{ marginTop: "6px", fontSize: "12px" }}>{t("ui_api_hint")}</p>
-        </details>
-        <div class="buttons">
-          <button class="button primary" type="submit" disabled={busy || !vault.trim()}>
-            {busy ? t("ui_connecting") : connected ? t("ui_save") : t("ui_connect")}
-          </button>
-          {connected && (
-            <button class="button danger" type="button" onClick={disconnect}>
+      {!pending && approved && (
+        <>
+          <div class="row">
+            <span class={`status ${status.phase === "offline" ? "" : "on"}`}>
+              {t(status.phase === "offline" ? "ui_not_reachable" : "ui_connected")}
+            </span>
+            <code>{status.vault}</code>
+          </div>
+          <p style={{ marginTop: "12px" }}>
+            {status.phase === "offline"
+              ? status.error
+              : t(status.phase === "unlocked" ? "ui_ready_hint" : "ui_sign_in_hint")}
+          </p>
+          <div class="buttons">
+            <button class="button danger" type="button" onClick={disconnect} disabled={busy}>
               {t("ui_disconnect")}
             </button>
-          )}
-        </div>
-      </form>
+          </div>
+        </>
+      )}
+      {!pending && !approved && (
+        <>
+          <p>{t("ui_connect_steps")}</p>
+          <form onSubmit={connect}>
+            <label for="vault">{t("ui_vault_address")}</label>
+            <input
+              id="vault"
+              class="field mono"
+              placeholder="https://vault.example.com"
+              value={vault}
+              autoFocus
+              spellcheck={false}
+              onInput={(e) => setVault((e.target as HTMLInputElement).value)}
+            />
+            <details open={Boolean(api)}>
+              <summary>{t("ui_api_on_another_address")}</summary>
+              <label for="api">{t("ui_api_address")}</label>
+              <input
+                id="api"
+                class="field mono"
+                placeholder={
+                  serverOrigin(vault)
+                    ? `${vault.replace(/\/+$/, "")}/api`
+                    : "https://vault.example.com:8000/api"
+                }
+                value={api}
+                spellcheck={false}
+                onInput={(e) => setApi((e.target as HTMLInputElement).value)}
+              />
+              <p style={{ marginTop: "6px", fontSize: "12px" }}>{t("ui_api_hint")}</p>
+            </details>
+            <div class="buttons">
+              <button class="button primary" type="submit" disabled={busy || !vault.trim()}>
+                {busy ? t("ui_connecting") : t("ui_connect")}
+              </button>
+            </div>
+          </form>
+        </>
+      )}
       {message && (
         <p
           class={message.bad ? "error" : ""}
@@ -512,6 +550,11 @@ const App = () => {
     send<Status>({ type: "status" }).then(setStatus, () => setStatus(null));
   }, []);
   useEffect(reload, [reload]);
+  // Approval finishes in the background, in another tab.
+  useEffect(() => {
+    ext.storage.local.onChanged.addListener(reload);
+    return () => ext.storage.local.onChanged.removeListener(reload);
+  }, [reload]);
 
   return (
     <main>

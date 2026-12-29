@@ -4,6 +4,8 @@ export interface Config {
   mode: "server" | "desktop";
   vault: string;
   api: string;
+  // The user allowed this browser on the server's site; the server has the final say.
+  approved: boolean;
   subdomains: boolean;
   strictClipboard: boolean;
 }
@@ -50,10 +52,17 @@ export const getConfig = async (): Promise<Config | null> => {
     subdomains: config.subdomains === true,
     strictClipboard: config.strictClipboard === true,
   };
-  if (config.mode === "desktop") return { mode: "desktop", vault: "", api: "", ...preferences };
+  if (config.mode === "desktop")
+    return { mode: "desktop", vault: "", api: "", approved: false, ...preferences };
   if (typeof config.vault !== "string" || typeof config.api !== "string" || !config.vault)
     return null;
-  return { mode: "server", vault: config.vault, api: config.api, ...preferences };
+  return {
+    mode: "server",
+    vault: config.vault,
+    api: config.api,
+    approved: config.approved === true,
+    ...preferences,
+  };
 };
 
 export const getServer = async (): Promise<Config | null> => {

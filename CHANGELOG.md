@@ -2,6 +2,16 @@
 
 This file records public Nedra releases.
 
+## [6.2.0] - 2026-12-29
+
+### Browser extension
+
+- Connecting works as in Desktop: **Connect** opens your Nedra site, you choose **Allow** there, and the browser is connected and ready to fill. Both clients use the same approval screen, and **Deny** is now offered for the extension too.
+- A browser that was never allowed, or was revoked, can no longer sign in with the username and master password alone. Allow it on the site first.
+- The extension settings show one next step at a time: connect, waiting for approval, or connected.
+
+**After updating**, install the 6.2.0 extension and connect it once more. It needs a 6.2.0 server.
+
 ## [6.1.0] - 2026-12-29
 
 ### Entries

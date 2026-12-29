@@ -1,4 +1,4 @@
-import { BROWSERS, HANDOFF_REDEEM_PATTERN, type BrowserName, TOKEN_PATTERN } from "./constants";
+import { HANDOFF_REDEEM_PATTERN, TOKEN_PATTERN } from "./constants";
 
 type Shape = Record<string, "string" | "number" | "boolean" | "string?" | "id" | "tab">;
 
@@ -8,6 +8,7 @@ const SHAPES = {
   forget: {},
   unlock: { username: "string", password: "string" },
   handoff: {},
+  "cancel-handoff": {},
   lock: {},
   page: { tabId: "tab" },
   matches: { tabId: "tab" },
@@ -18,6 +19,7 @@ const SHAPES = {
   copied: { digest: "string" },
   settings: { subdomains: "boolean", strictClipboard: "boolean" },
   "handoff-token": { request: "string", redeem: "string" },
+  "handoff-denied": { request: "string" },
 
   "use-desktop": {},
   pair: {},
@@ -86,11 +88,9 @@ export const parseMessage = (raw: unknown): Message | null => {
     if (!TOKEN_PATTERN.test(record.request as string)) return null;
     if (!HANDOFF_REDEEM_PATTERN.test(record.redeem as string)) return null;
   }
+  if (type === "handoff-denied" && !TOKEN_PATTERN.test(record.request as string)) return null;
   return record as Message;
 };
-
-export const isBrowserName = (value: unknown): value is BrowserName =>
-  typeof value === "string" && (BROWSERS as readonly string[]).includes(value);
 
 export interface Login {
   id: number;
@@ -103,6 +103,7 @@ export interface Login {
 
 export type Phase =
   | "setup"
+  | "unapproved"
   | "locked"
   | "unlocked"
   | "too-old"

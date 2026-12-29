@@ -147,6 +147,17 @@ class ConnectionsCRUD(BaseCRUD):
         )
         return result.rowcount == 1
 
+    async def extension_approved(self, user_id: int, client: str) -> bool:
+        row = await self.session.scalar(
+            select(ClientConnectionModel).where(
+                ClientConnectionModel.user_id == user_id,
+                ClientConnectionModel.kind == "extension",
+                ClientConnectionModel.client_key == client,
+                ClientConnectionModel.revoked_at.is_(None),
+            )
+        )
+        return row is not None
+
     async def attach_extension(self, token: str, browser: str, client: str) -> None:
         user_id = self.vault_sessions.user_id(token, scope=Scope.EXTENSION)
         await self._purge()

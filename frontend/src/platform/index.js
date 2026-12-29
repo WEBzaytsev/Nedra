@@ -19,7 +19,7 @@ const RETURN_TO = "nedraReturnTo";
 
 const protectedPath = (value) =>
   typeof value === "string" &&
-  /^\/(?:passwords|favorites|check|folders|trash|settings|users|groups|desktop-connect)(?:[/?#]|$)/.test(
+  /^\/(?:passwords|favorites|check|folders|trash|settings|users|groups|desktop-connect|extension-connect)(?:[/?#]|$)/.test(
     value
   );
 

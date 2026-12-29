@@ -116,6 +116,7 @@ export const currentStatus = async (): Promise<Status> => {
   if (!config) return status(null, { phase: "setup" });
   if (config.mode === "desktop") return desktopStatus(config);
   const session = await getSession();
+  if (!config.approved) return status(config, { phase: "unapproved" });
   if (!session) return status(config, { phase: "locked" });
   try {
     const live = asSessionStatus(await authed("/extension/session"));
@@ -146,11 +147,7 @@ export const configure = async (target: Target): Promise<Status> => {
     meta = asMeta(await request(target.api, "/meta", { method: "GET" }));
   } catch (error) {
     if (error instanceof ApiError && (error.code === NOT_NEDRA || error.status === 404)) {
-      throw new ApiError(
-        `No Nedra API at ${target.api}. If your API runs on another address (port 8000 by default), enter it under “API address”.`,
-        0,
-        NOT_NEDRA
-      );
+      throw new ApiError(t("bg_no_api", target.api), 0, NOT_NEDRA);
     }
     throw error;
   }
@@ -158,7 +155,7 @@ export const configure = async (target: Target): Promise<Status> => {
     return status(null, {
       phase: "too-old",
       serverVersion: meta.version,
-      error: `This Nedra (${meta.version}) is too old for the browser extension. Update it first.`,
+      error: t("bg_update"),
     });
   }
   const previous = await getConfig();
@@ -172,11 +169,12 @@ export const configure = async (target: Target): Promise<Status> => {
     mode: "server",
     vault: target.vault,
     api: target.api,
+    approved: false,
     subdomains: previous?.subdomains ?? false,
     strictClipboard: previous?.strictClipboard ?? false,
   };
   await setConfig(config);
-  return status(config, { phase: "locked", serverVersion: meta.version });
+  return status(config, { phase: "unapproved", serverVersion: meta.version });
 };
 
 export const unlock = async (username: string, password: string): Promise<Status> => {
@@ -190,6 +188,11 @@ export const unlock = async (username: string, password: string): Promise<Status
       })
     );
   } catch (error) {
+    if (error instanceof ApiError && error.code === "revoked") {
+      const revoked = { ...config, approved: false };
+      await setConfig(revoked);
+      return status(revoked, { phase: "unapproved", error: t("bg_revoked") });
+    }
     if (error instanceof ApiError && error.status === 404 && error.code === null) {
       if (!/master password/i.test(error.message)) {
         return status(config, {
@@ -218,6 +221,7 @@ export const adoptToken = async (token: string): Promise<boolean> => {
       })
     );
     await remember(token, live.idleTimeoutMs, live.expiresInMs);
+    await setConfig({ ...config, approved: true });
     return true;
   } catch {
     return false;
@@ -245,6 +249,7 @@ export const useDesktop = async (): Promise<Status> => {
     mode: "desktop",
     vault: "",
     api: "",
+    approved: false,
     subdomains: previous?.subdomains ?? false,
     strictClipboard: previous?.strictClipboard ?? false,
   };
