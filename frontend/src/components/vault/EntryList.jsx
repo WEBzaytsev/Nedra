@@ -7,9 +7,43 @@ import useShell from "../../hooks/useShell";
 import { canActOnEntry } from "../../lib/entrySelection";
 import EntryMenu from "./EntryMenu";
 
+// Lines the headers up with the cells: row padding and icon before them, two buttons after.
+const HEADER_STYLE = {
+  position: "sticky",
+  top: 0,
+  zIndex: 1,
+  paddingInlineStart: 32,
+  paddingInlineEnd: 92,
+  background: "var(--g-color-base-background)",
+};
+
 const pointTrigger = (x, y) => ({
   getBoundingClientRect: () => new DOMRect(x, y, 0, 0),
 });
+
+// Wide layout: the name takes a double share, the rest share the width equally.
+const cell = (weight) => ({
+  flex: `${weight} 1 0`,
+  minWidth: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+});
+
+export const ListHeader = ({ columns }) => {
+  const { t } = useTranslation();
+  return (
+    <Flex gap="spacing-4" paddingBlock="spacing-1" style={HEADER_STYLE} aria-hidden>
+      {[{ key: "name", labelKey: "common.fields.name" }, ...columns].map(({ key, labelKey }) => (
+        <div key={key} style={cell(key === "name" ? 2 : 1)}>
+          <Text variant="caption-2" color="secondary">
+            {t(labelKey)}
+          </Text>
+        </div>
+      ))}
+    </Flex>
+  );
+};
 
 const EntryList = ({
   label,
@@ -20,6 +54,7 @@ const EntryList = ({
   onOpen,
   onCopy,
   notes,
+  columns,
 }) => {
   const { t } = useTranslation();
   const { size } = useShell();
@@ -137,22 +172,31 @@ const EntryList = ({
               )
             }
           >
-            <Flex direction="column" minWidth="0" {...getCellProps()}>
-              <Flex alignItems="center" gap="spacing-1" minWidth="0">
-                <Text ellipsis title={entry.password_name}>
-                  {entry.password_name}
-                </Text>
-                {entry.favorite && (
-                  <Text color="secondary">
-                    <Icon data={StarFill} size={12} />
+            <Flex gap="spacing-4" alignItems="center" minWidth="0" width="100%" data-entry={id}>
+              <Flex direction="column" minWidth="0" {...getCellProps()} style={cell(2)}>
+                <Flex alignItems="center" gap="spacing-1" minWidth="0">
+                  <Text ellipsis title={entry.password_name}>
+                    {entry.password_name}
+                  </Text>
+                  {entry.favorite && (
+                    <Text color="secondary">
+                      <Icon data={StarFill} size={12} />
+                    </Text>
+                  )}
+                </Flex>
+                {!columns && (notes?.get(entry.id) ?? entry.username) && (
+                  <Text variant="caption-2" color="secondary" ellipsis>
+                    {notes?.get(entry.id) ?? entry.username}
                   </Text>
                 )}
               </Flex>
-              {(notes?.get(entry.id) ?? entry.username) && (
-                <Text variant="caption-2" color="secondary" ellipsis>
-                  {notes?.get(entry.id) ?? entry.username}
-                </Text>
-              )}
+              {columns?.map(({ key, value }) => (
+                <div key={key} {...getCellProps()} style={cell(1)}>
+                  <Text color="secondary" title={value(entry) || undefined}>
+                    {value(entry)}
+                  </Text>
+                </div>
+              ))}
             </Flex>
           </List.ItemView>
         )}

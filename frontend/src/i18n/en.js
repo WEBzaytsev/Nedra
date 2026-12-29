@@ -229,6 +229,7 @@ const en = {
       selectAll: "Select all",
     },
     columns: {
+      updated: "Changed",
       copyUsername: "Copy username",
       copyPassword: "Copy password",
       openWebsite: "Open website",
@@ -249,7 +250,6 @@ const en = {
     },
     view: "Sort and filter",
     search: "Search",
-    choose: "Choose an entry from the list.",
     sort: {
       name: "By name",
       created: "Newest first",
@@ -762,6 +762,12 @@ const en = {
     limit: "Set an expiry",
     revoked: "Access revoked.",
     viaFolder: "People with access to the folder can also open this entry:",
+    throughFolder: "Through folder “{{name}}”",
+    folderOwnerDecides: "Everyone with access to folder “{{name}}” also sees the entry.",
+    onlyYou: "Only you can see this entry.",
+    addUser: "Add user",
+    notGranted:
+      "The entry was created, but access was not granted to: {{names}}. Try again in the entry.",
     chooseUser: "Choose a user",
     chooseTarget: "Choose a user or group",
     chooseFolder: "Choose a folder",
@@ -776,6 +782,7 @@ const en = {
     shared: "The same password is used in:",
     stale: "This password has not changed for over a year.",
     change: "Change password",
+    reason: "Issue",
     reasons: {
       weak: "weak",
       shared: "reused",
@@ -783,7 +790,6 @@ const en = {
     },
     clean: "No weak, reused or old passwords.",
     empty: "Weak, reused and old passwords will appear here.",
-    choose: "Choose an entry to see what is wrong with its password.",
   },
   trash: {
     empty: "The trash is empty.",

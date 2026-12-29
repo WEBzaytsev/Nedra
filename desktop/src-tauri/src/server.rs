@@ -63,6 +63,9 @@ pub struct ServerChoice {
     pub selected: bool,
     #[serde(default)]
     pub device_id: Option<String>,
+    // Kept while the local vault is selected, so the server can still be forgotten.
+    #[serde(default)]
+    pub previous_origin: Option<String>,
 }
 
 #[derive(Clone, Serialize)]
@@ -194,13 +197,17 @@ fn load(app: &tauri::AppHandle) -> Result<ServerChoice, String> {
                 origin: None,
                 selected: false,
                 device_id: None,
+                previous_origin: None,
             });
         }
         Err(_) => return Err("Could not read the server choice".into()),
     };
     let choice: ServerChoice = serde_json::from_slice(&bytes)
         .map_err(|_| "The saved server choice is invalid; it was not changed")?;
-    if let Some(value) = &choice.origin {
+    for value in [&choice.origin, &choice.previous_origin]
+        .into_iter()
+        .flatten()
+    {
         if origin(value)?.as_str() != value {
             return Err("The saved server address is invalid".into());
         }
@@ -241,19 +248,29 @@ fn allowed_navigation(expected: &Origin, url: &Url) -> bool {
     url.origin() == *expected && url.username().is_empty() && url.password().is_none()
 }
 
+impl ServerChoice {
+    fn known_origin(&self) -> Option<&str> {
+        self.origin.as_deref().or(self.previous_origin.as_deref())
+    }
+}
+
 fn connected_choice(target: &Url, device_id: String) -> ServerChoice {
     ServerChoice {
         origin: Some(target.to_string()),
         selected: true,
         device_id: Some(device_id),
+        previous_origin: None,
     }
 }
 
-fn local_choice(device_id: Option<String>) -> ServerChoice {
+fn local_choice(saved: Option<ServerChoice>) -> ServerChoice {
     ServerChoice {
         origin: None,
         selected: true,
-        device_id,
+        previous_origin: saved
+            .as_ref()
+            .and_then(|saved| saved.known_origin().map(str::to_string)),
+        device_id: saved.and_then(|saved| saved.device_id),
     }
 }
 
@@ -625,8 +642,7 @@ pub async fn server_connect(
     };
     // A different address is a new connection: the grant for the old one is dropped.
     if let Some(previous) = saved
-        .origin
-        .as_deref()
+        .known_origin()
         .and_then(|value| Url::parse(value).ok())
     {
         if previous != target {
@@ -651,10 +667,11 @@ pub async fn server_connect(
                     origin: Some(target.to_string()),
                     selected: false,
                     device_id: Some(device_id),
+                    previous_origin: None,
                 },
             );
             if runtime.finish(generation) {
-                emit_status(&app, "closed", Some(&target), None);
+                emit_status(&app, "failed", Some(&target), Some(&error));
             }
             return Err(error);
         }
@@ -685,6 +702,9 @@ pub async fn server_connect(
         .title(format!("Nedra — {}", target.host_str().unwrap_or_default()))
         .inner_size(1100.0, 800.0)
         .min_inner_size(640.0, 560.0)
+        // Without centering, the default window offset pushes the bottom below the work area.
+        .center()
+        .prevent_overflow()
         .incognito(true)
         .on_navigation({
             let expected = target.origin();
@@ -776,8 +796,7 @@ pub async fn server_forget(app: tauri::AppHandle) -> Result<ServerChoice, String
     }
     let saved = load(&app)?;
     if let Some(target) = saved
-        .origin
-        .as_deref()
+        .known_origin()
         .and_then(|value| Url::parse(value).ok())
     {
         if let Some(grant) = stored_grant(&target).await {
@@ -807,6 +826,7 @@ pub async fn server_forget(app: tauri::AppHandle) -> Result<ServerChoice, String
         origin: None,
         selected: false,
         device_id: saved.device_id,
+        previous_origin: None,
     };
     save(&app, &choice)?;
     Ok(choice)
@@ -861,7 +881,7 @@ pub fn server_local(app: tauri::AppHandle) -> Result<ServerChoice, String> {
         return Err("Close the server window first".into());
     }
     crate::lock::lock_local(&app);
-    let choice = local_choice(load(&app).ok().and_then(|saved| saved.device_id));
+    let choice = local_choice(load(&app).ok());
     save(&app, &choice)?;
     if let Some(main) = app.get_webview_window("main") {
         let _ = main.show();
@@ -952,22 +972,36 @@ mod tests {
     }
 
     #[test]
-    fn persisted_choice_contains_only_origin_selected_and_device() {
+    fn persisted_choice_contains_no_secret_and_local_remembers_the_server() {
         let server = connected_choice(
             &origin("https://vault.example:8443").unwrap(),
             "device".into(),
         );
         assert_eq!(
-            serde_json::to_value(server).unwrap(),
+            serde_json::to_value(&server).unwrap(),
             serde_json::json!({
                 "origin": "https://vault.example:8443/",
                 "selected": true,
-                "device_id": "device"
+                "device_id": "device",
+                "previous_origin": null
             })
+        );
+        let local = local_choice(Some(server));
+        assert_eq!(local.origin, None);
+        assert_eq!(local.known_origin(), Some("https://vault.example:8443/"));
+        assert_eq!(local.device_id.as_deref(), Some("device"));
+        assert_eq!(
+            local_choice(Some(local)).known_origin(),
+            Some("https://vault.example:8443/")
         );
         assert_eq!(
             serde_json::to_value(local_choice(None)).unwrap(),
-            serde_json::json!({"origin": null, "selected": true, "device_id": null})
+            serde_json::json!({
+                "origin": null,
+                "selected": true,
+                "device_id": null,
+                "previous_origin": null
+            })
         );
         assert!(serde_json::from_value::<ServerChoice>(serde_json::json!({
             "origin": "https://vault.example/",

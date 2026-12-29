@@ -20,7 +20,11 @@ import EntryAccess from "./EntryAccess";
 import EntryForm from "./EntryForm";
 import EntryHistory from "./EntryHistory";
 import EntryMenu from "./EntryMenu";
+import { SideTask } from "./EntrySide";
 import EntryView from "./EntryView";
+
+// Inputs wider than this are hard to scan.
+const FORM_WIDTH = "1280px";
 
 const useWritableFolders = (ownerId) => {
   const folders = useStoreState((state) => state.nedraModels.access.folders);
@@ -35,7 +39,7 @@ const useWritableFolders = (ownerId) => {
   );
 };
 
-const Frame = ({ title, subtitle, actions, dock, onBack, children }) => {
+const Frame = ({ title, subtitle, actions, dock, onBack, view, maxWidth, children }) => {
   const { t } = useTranslation();
   const { compact, size } = useShell();
   const root = useRef(null);
@@ -45,14 +49,14 @@ const Frame = ({ title, subtitle, actions, dock, onBack, children }) => {
     // A form has already put the focus into its field.
     if (!root.current.contains(document.activeElement))
       heading.current.focus({ preventScroll: true });
-  }, [compact]);
+  }, [compact, view]);
   return (
     <Flex
       ref={root}
       direction="column"
       gap="spacing-5"
       minWidth="0"
-      maxWidth="640px"
+      maxWidth={maxWidth}
       padding={compact ? "spacing-4" : "spacing-6"}
     >
       <Flex as="header" gap="spacing-2" alignItems="flex-start" minWidth="0">
@@ -112,7 +116,7 @@ const NewEntry = ({ folder }) => {
   const { notify } = useNotify();
   const pane = useEntryPane();
   const workspace = useContext(WorkspaceContext);
-  const create = useStoreActions((actions) => actions.nedraModels.passwords.create);
+  const { create, setShare } = useStoreActions((actions) => actions.nedraModels.passwords);
   const folders = useWritableFolders();
   const [prefill] = useState(() => workspace.current.prefill);
   const [draft, setDraft] = useState(null);
@@ -171,9 +175,20 @@ const NewEntry = ({ folder }) => {
       initial={initial}
       folders={folders}
       onChange={write}
-      onSubmit={async (payload) => {
+      onSubmit={async (payload, shares) => {
         const id = await create(payload);
         write(null);
+        const failed = [];
+        for (const { userId, username, permission, expiresAt } of shares) {
+          try {
+            if (!id) throw new Error("Unknown entry");
+            await setShare({ entryId: id, userId, permission, expiresAt });
+          } catch {
+            failed.push(username);
+          }
+        }
+        if (failed.length)
+          notify(t("access.notGranted", { names: failed.join(", ") }), { theme: "danger" });
         notify(
           t(
             payload.kind === "note"
@@ -263,17 +278,15 @@ const EntryPane = ({ folder, findings }) => {
 
   useEffect(() => {
     if (entry) shown.current = pane.entry;
-    else if (gone) {
-      // The open entry was moved to the trash: return to the list.
-      shown.current = null;
-      pane.close();
-    }
+    // The open entry was moved to the trash: return to the list.
+    else if (gone) pane.close();
   }, [entry, gone, pane]);
 
   if (pane.entry === "new")
     return (
       <Frame
         key="new"
+        maxWidth={FORM_WIDTH}
         title={t("entry.title.new")}
         dock={<BackButton onClick={pane.close} />}
         actions={
@@ -308,13 +321,13 @@ const EntryPane = ({ folder, findings }) => {
     (pane.view === "edit" && canActOnEntry(entry)) ||
     (pane.view === "access" && entry.access === "owner") ||
     (pane.view === "history" && entry.kind !== "note");
-  if (allowed) {
-    const views = {
-      edit: [t("entry.title.edit"), <EditEntry key="edit" entry={entry} />],
-      access: [t("sharing.manage"), <EntryAccess key="access" entry={entry} />],
-      history: [t("entry.history.title"), <EntryHistory key="history" entry={entry} />],
-    };
-    const [title, content] = views[pane.view];
+  const views = {
+    edit: [t("entry.title.edit"), EditEntry],
+    access: [t("sharing.manage"), EntryAccess],
+    history: [t("entry.history.title"), EntryHistory],
+  };
+  const [title, Content] = (allowed && views[pane.view]) || [];
+  if (Content && (compact || pane.view === "edit"))
     return (
       <Frame
         key={`${entry.id}-${pane.view}`}
@@ -322,14 +335,15 @@ const EntryPane = ({ folder, findings }) => {
         subtitle={entry.password_name}
         onBack={pane.close}
         dock={back}
+        maxWidth={FORM_WIDTH}
       >
-        {content}
+        <Content entry={entry} />
       </Frame>
     );
-  }
   return (
     <Frame
       key={entry.id}
+      view={pane.view}
       title={entry.password_name}
       dock={
         <Dock>
@@ -382,6 +396,13 @@ const EntryPane = ({ folder, findings }) => {
       <EntryView
         entry={entry}
         finding={findings?.find((finding) => finding.entry.id === entry.id)}
+        task={
+          Content && (
+            <SideTask key={pane.view} title={title} onClose={pane.close}>
+              <Content entry={entry} />
+            </SideTask>
+          )
+        }
       />
     </Frame>
   );

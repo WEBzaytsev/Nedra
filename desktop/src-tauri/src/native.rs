@@ -84,20 +84,30 @@ pub async fn backup_export(
     session: String,
     password: String,
     core: State<'_, Arc<Supervisor>>,
-) -> Result<Value, String> {
+) -> Result<bool, String> {
     if password.len() > 4096 {
         return Err("Password is too long.".into());
     }
+    let body = json!({"master_password":password});
+    // A wrong password must be reported before the user picks a file.
+    file_request(
+        &core,
+        "backup_check",
+        PathBuf::new(),
+        session.clone(),
+        body.clone(),
+    )
+    .await?;
     let picked = rfd::AsyncFileDialog::new()
         .set_file_name("nedra-backup.nedrabackup")
         .add_filter("Nedra backup", &["nedrabackup"])
         .save_file()
         .await;
     let Some(file) = picked else {
-        return Err("Backup cancelled.".into());
+        return Ok(false);
     };
-    let body = json!({"master_password":password});
-    file_request(&core, "backup_export", file.path().into(), session, body).await
+    file_request(&core, "backup_export", file.path().into(), session, body).await?;
+    Ok(true)
 }
 
 #[tauri::command]

@@ -11,6 +11,7 @@ export const EMPTY_FORM = {
   folder: "",
   folder_id: null,
   favorite: false,
+  shares: [],
 };
 
 export const toForm = (entry) => ({
@@ -30,6 +31,8 @@ export const toForm = (entry) => ({
   folder: entry?.folder ?? "",
   folder_id: entry?.folder_id ?? null,
   favorite: entry?.favorite ?? false,
+  // Only a new entry carries them: {userId, username, permission, expiresAt}.
+  shares: entry?.shares ?? [],
 });
 
 export const sameForm = (first, second) => JSON.stringify(first) === JSON.stringify(second);

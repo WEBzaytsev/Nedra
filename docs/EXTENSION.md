@@ -153,10 +153,10 @@ shows **Password needed** while no session is open and **Active** while one is. 
 secret: the extension still keeps only its session token, and every unlock still asks
 for the master password.
 
-**Revoke** a browser there to end its open session at once and block new unlocks from that
-browser; the extension then asks for the password again and is refused. A revoked row stays
-listed for 30 days and is then deleted, after which that browser can unlock and be listed
-again. **Revoke all others** does the same for every connection except the one you are
+**Revoke** a browser there to end its open session at once; the extension then asks for the
+username and master password. Unlocking again replaces the revoked row with a new connection.
+A revoked row that is not used again stays listed for 30 days. To keep out someone who
+knows the master password, change the password as well. **Revoke all others** does the same for every connection except the one you are
 using. An administrator reset or deactivation of your account revokes all your
 connections; changing your own password does not.
 

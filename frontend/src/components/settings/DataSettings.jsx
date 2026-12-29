@@ -147,7 +147,8 @@ const Backup = () => {
     setBusy(true);
     setError("");
     try {
-      await backup({ masterPassword: password, signal: request.signal });
+      const saved = await backup({ masterPassword: password, signal: request.signal });
+      if (!saved) return;
       setPassword("");
       notify(t("backup.done"), { theme: "success" });
     } catch (requestError) {

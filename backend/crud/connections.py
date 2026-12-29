@@ -157,6 +157,10 @@ class ConnectionsCRUD(BaseCRUD):
                 ClientConnectionModel.client_key == client,
             )
         )
+        if row is not None and row.revoked_at is not None:
+            await self.session.delete(row)
+            await self.session.flush()
+            row = None
         if row is None:
             row = ClientConnectionModel(
                 id=secrets.token_urlsafe(HANDLE_BYTES),
@@ -166,9 +170,6 @@ class ConnectionsCRUD(BaseCRUD):
                 client_key=client,
             )
             self.session.add(row)
-        elif row.revoked_at is not None:
-            self.vault_sessions.revoke(token, scope=Scope.EXTENSION)
-            raise ConnectionRevoked(_REVOKED)
         row.last_used_at = utc_now()
         await self.session.flush()
         self.vault_sessions.bind_connection(token, row.id)

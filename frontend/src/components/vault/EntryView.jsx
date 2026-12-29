@@ -1,5 +1,5 @@
 import { useContext, useState } from "react";
-import { ArrowUpRightFromSquare, Clock, Copy, Eye, EyeSlash } from "@gravity-ui/icons";
+import { ArrowUpRightFromSquare, Clock, Copy, Eye, EyeSlash, PersonPlus } from "@gravity-ui/icons";
 import { Alert, Button, Flex, Icon, Text } from "@gravity-ui/uikit";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
@@ -11,8 +11,15 @@ import useShell from "../../hooks/useShell";
 import { WorkspaceContext } from "../../hooks/WorkspaceContext";
 import { canActOnEntry } from "../../lib/entrySelection";
 import AttachmentsSection from "./AttachmentsSection";
+import { AccessSummary, EntryColumns } from "./EntrySide";
 import StrengthBar from "./StrengthBar";
 import TotpCell from "./TotpCell";
+
+const FIELD_GRID = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))",
+  gap: "var(--g-spacing-5) var(--g-spacing-6)",
+};
 
 const Field = ({ label, children }) => (
   <Flex direction="column" gap="spacing-1" minWidth="0">
@@ -105,8 +112,8 @@ const CheckAlert = ({ finding }) => {
   );
 };
 
-const EntryView = ({ entry, finding }) => {
-  const { t } = useTranslation();
+const EntryView = ({ entry, finding, task }) => {
+  const { t, i18n } = useTranslation();
   const { size } = useShell();
   const pane = useEntryPane();
   const actions = useEntryActions();
@@ -115,6 +122,63 @@ const EntryView = ({ entry, finding }) => {
   const note = entry.kind === "note";
   const writable = canActOnEntry(entry);
   const copyValue = (label) => t("vault.browser.copyValue", { label });
+  const side = task || (
+    <>
+      {entry.folder && (
+        <Field label={t("common.fields.folder")}>
+          <Text variant="body-2" wordBreak="break-word">
+            {entry.folder_id ? (
+              <AppLink to={`/folders/${entry.folder_id}`}>{entry.folder}</AppLink>
+            ) : (
+              entry.folder
+            )}
+          </Text>
+        </Field>
+      )}
+      {entry.tags?.length > 0 && (
+        <Field label={t("common.fields.tags")}>
+          <Text variant="body-2" wordBreak="break-word">
+            {entry.tags.join(", ")}
+          </Text>
+        </Field>
+      )}
+      <Field label={t("access.title")}>
+        {entry.access === "owner" ? (
+          <Flex direction="column" gap="spacing-3" minWidth="0">
+            <AccessSummary entryId={entry.id} folderId={entry.folder_id} />
+            <Flex>
+              <Button size={size} onClick={() => pane.openView(entry.id, "access")}>
+                <Icon data={PersonPlus} />
+                {t("sharing.manage")}
+              </Button>
+            </Flex>
+          </Flex>
+        ) : (
+          <Text wordBreak="break-word">
+            {t(entry.access === "read" ? "entry.sharedRead" : "entry.sharedWrite", {
+              name: entry.owner_username,
+            })}
+          </Text>
+        )}
+      </Field>
+      <Field label={t("vault.columns.updated")}>
+        <Text>
+          {new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          }).format(new Date(entry.updated))}
+        </Text>
+      </Field>
+      {!note && entry.password_history?.length > 0 && (
+        <Flex>
+          <Button size={size} onClick={() => pane.openView(entry.id, "history")}>
+            <Icon data={Clock} />
+            {t("entry.history.title")}
+          </Button>
+        </Flex>
+      )}
+    </>
+  );
   return (
     <Flex direction="column" gap="spacing-5" minWidth="0">
       {hasEdits && (
@@ -142,116 +206,87 @@ const EntryView = ({ entry, finding }) => {
         />
       )}
       {finding && <CheckAlert finding={finding} />}
-      {!note && entry.username && (
-        <Value
-          label={t("common.fields.usernameEmail")}
-          value={entry.username}
-          copyLabel={t("vault.columns.copyUsername")}
-          onCopy={actions.copy}
-        />
-      )}
-      <Value
-        label={t(note ? "entry.labels.note" : "common.fields.password")}
-        value={entry.password_value}
-        hidden
-        mono={!note}
-        copyLabel={t(note ? "vault.browser.copyNote" : "vault.columns.copyPassword")}
-        onCopy={actions.copy}
-      >
-        {!note && <StrengthBar password={entry.password_value} />}
-      </Value>
-      {entry.totp_secret && (
-        <Field label={t("entry.labels.twoFactor")}>
-          <Flex>
-            <TotpCell secret={entry.totp_secret} onCopy={actions.copy} />
-          </Flex>
-        </Field>
-      )}
-      {entry.url && (
-        <Field label={t("entry.labels.website")}>
-          <Flex gap="spacing-1" alignItems="center" minWidth="0">
-            <Flex flexGrow={1} minWidth="0">
-              <Text variant="body-2" wordBreak="break-all">
-                {entry.url}
-              </Text>
-            </Flex>
-            <Button
-              size={size}
-              view="flat-secondary"
-              title={t("vault.columns.openWebsite")}
-              aria-label={t("vault.columns.openWebsite")}
-              onClick={() => actions.openWebsite(entry)}
-            >
-              <Icon data={ArrowUpRightFromSquare} />
-            </Button>
-            <Button
-              size={size}
-              view="flat-secondary"
-              title={copyValue(t("entry.labels.website"))}
-              aria-label={copyValue(t("entry.labels.website"))}
-              onClick={() => actions.copy(entry.url)}
-            >
-              <Icon data={Copy} />
-            </Button>
-          </Flex>
-        </Field>
-      )}
-      {entry.custom_fields?.map((field, index) => (
-        <Value
-          key={`${field.label}-${index}`}
-          label={field.label}
-          value={field.value}
-          hidden={field.hidden}
-          mono
-          copyLabel={copyValue(field.label)}
-          onCopy={actions.copy}
-        />
-      ))}
-      {entry.description && (
-        <Field label={t("entry.labels.notes")}>
-          <Text variant="body-2" whiteSpace="break-spaces" wordBreak="break-word">
-            {entry.description}
-          </Text>
-        </Field>
-      )}
-      {entry.folder && (
-        <Field label={t("common.fields.folder")}>
-          <Text variant="body-2" wordBreak="break-word">
-            {entry.folder_id ? (
-              <AppLink to={`/folders/${entry.folder_id}`}>{entry.folder}</AppLink>
-            ) : (
-              entry.folder
-            )}
-          </Text>
-        </Field>
-      )}
-      {entry.tags?.length > 0 && (
-        <Field label={t("common.fields.tags")}>
-          <Text variant="body-2" wordBreak="break-word">
-            {entry.tags.join(", ")}
-          </Text>
-        </Field>
-      )}
-      {(writable || entry.attachment_count > 0) && (
-        <Field label={t("entry.labels.attachments")}>
-          <AttachmentsSection passwordName={entry.password_name} readOnly={!writable} />
-        </Field>
-      )}
-      {!note && entry.password_history?.length > 0 && (
-        <Flex>
-          <Button size={size} view="outlined" onClick={() => pane.openView(entry.id, "history")}>
-            <Icon data={Clock} />
-            {t("entry.history.title")}
-          </Button>
-        </Flex>
-      )}
-      {entry.access !== "owner" && (
-        <Text color="secondary" wordBreak="break-word">
-          {t(entry.access === "read" ? "entry.sharedRead" : "entry.sharedWrite", {
-            name: entry.owner_username,
-          })}
-        </Text>
-      )}
+      <EntryColumns side={side}>
+        <div style={FIELD_GRID}>
+          {!note && entry.username && (
+            <Value
+              label={t("common.fields.usernameEmail")}
+              value={entry.username}
+              copyLabel={t("vault.columns.copyUsername")}
+              onCopy={actions.copy}
+            />
+          )}
+          <Value
+            label={t(note ? "entry.labels.note" : "common.fields.password")}
+            value={entry.password_value}
+            hidden
+            mono={!note}
+            copyLabel={t(note ? "vault.browser.copyNote" : "vault.columns.copyPassword")}
+            onCopy={actions.copy}
+          >
+            {!note && <StrengthBar password={entry.password_value} />}
+          </Value>
+          {entry.totp_secret && (
+            <Field label={t("entry.labels.twoFactor")}>
+              <Flex>
+                <TotpCell secret={entry.totp_secret} onCopy={actions.copy} />
+              </Flex>
+            </Field>
+          )}
+          {entry.url && (
+            <Field label={t("entry.labels.website")}>
+              <Flex gap="spacing-1" alignItems="center" minWidth="0">
+                <Flex flexGrow={1} minWidth="0">
+                  <Text variant="body-2" wordBreak="break-all">
+                    {entry.url}
+                  </Text>
+                </Flex>
+                <Button
+                  size={size}
+                  view="flat-secondary"
+                  title={t("vault.columns.openWebsite")}
+                  aria-label={t("vault.columns.openWebsite")}
+                  onClick={() => actions.openWebsite(entry)}
+                >
+                  <Icon data={ArrowUpRightFromSquare} />
+                </Button>
+                <Button
+                  size={size}
+                  view="flat-secondary"
+                  title={copyValue(t("entry.labels.website"))}
+                  aria-label={copyValue(t("entry.labels.website"))}
+                  onClick={() => actions.copy(entry.url)}
+                >
+                  <Icon data={Copy} />
+                </Button>
+              </Flex>
+            </Field>
+          )}
+          {entry.custom_fields?.map((field, index) => (
+            <Value
+              key={`${field.label}-${index}`}
+              label={field.label}
+              value={field.value}
+              hidden={field.hidden}
+              mono
+              copyLabel={copyValue(field.label)}
+              onCopy={actions.copy}
+            />
+          ))}
+        </div>
+        {entry.description && (
+          <Field label={t("entry.labels.notes")}>
+            <Text variant="body-2" whiteSpace="break-spaces" wordBreak="break-word">
+              {entry.description}
+            </Text>
+          </Field>
+        )}
+        {(writable || entry.attachment_count > 0) && (
+          <Field label={t("entry.labels.attachments")}>
+            <AttachmentsSection passwordName={entry.password_name} readOnly={!writable} />
+          </Field>
+        )}
+      </EntryColumns>
     </Flex>
   );
 };

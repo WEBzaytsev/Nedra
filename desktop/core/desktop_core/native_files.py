@@ -11,14 +11,31 @@ CHUNK = 256 * 1024
 MAX_BACKUP = 1024 * 1024 * 1024
 
 
+async def _export(app, headers, body, output):
+    return await asgi_bridge.call(
+        app,
+        "POST",
+        "/api/passwords/backup",
+        "",
+        [*headers, ("content-type", "application/json")],
+        body,
+        MAX_BACKUP,
+        output=output,
+    )
+
+
 async def _call(app, header, body):
     operation = header.get("native")
-    path = Path(header["file"])
-    if not path.is_absolute():
-        raise ValueError("absolute file required")
     fields = json.loads(body)
     token = header.get("session", "")
     headers = [("x-nedra-session", token)]
+    if operation == "backup_check":
+        with open(os.devnull, "wb") as output:
+            result = await _export(app, headers, body, output)
+        return result if result[0] != 200 else (200, [], b'{"ok":true}')
+    path = Path(header["file"])
+    if not path.is_absolute():
+        raise ValueError("absolute file required")
     if operation == "backup_export":
         if path.suffix != ".nedrabackup" or path.exists():
             return (
@@ -34,16 +51,7 @@ async def _call(app, header, body):
         )
         try:
             with os.fdopen(fd, "wb") as output:
-                result = await asgi_bridge.call(
-                    app,
-                    "POST",
-                    "/api/passwords/backup",
-                    "",
-                    [*headers, ("content-type", "application/json")],
-                    body,
-                    MAX_BACKUP,
-                    output=output,
-                )
+                result = await _export(app, headers, body, output)
                 if result[0] != 200:
                     return result
                 output.flush()

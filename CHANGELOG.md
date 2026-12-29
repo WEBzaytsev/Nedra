@@ -2,6 +2,23 @@
 
 This file records public Nedra releases.
 
+## [6.1.0] - 2026-12-29
+
+### Entries
+
+- With no entry open, the list takes the full width and shows login, site, folder and date of change. The password check also shows the issue.
+- An open entry fills the pane: sign-in data on one side, folder, access, tags and history on the other. Access shows everyone who can see the entry, directly or through its folder.
+- Access management and password history open beside the entry instead of replacing it.
+- Access can be granted while creating an entry. The form also shows who gets the entry through the chosen folder.
+
+### Fixed
+
+- Signing in after a lock returns to the folder, favorites, password check, trash, group or settings section that was open. In 6.0.0 it opened **All entries** instead.
+- A revoked browser extension can connect again with the username and master password. In 6.0.0 that browser was refused for 30 days.
+- Desktop: a wrong password is reported before the backup file is chosen, and closing the save window is no longer shown as an error.
+- Desktop: after switching to the local vault, the last server address stays filled in and the server can still be forgotten.
+- Desktop: windows fit small screens, and the start screen no longer says that the server window is closed when none was open.
+
 ## [6.0.0] - 2026-12-28
 
 ### Breaking: hardware security keys and device unlock removed
