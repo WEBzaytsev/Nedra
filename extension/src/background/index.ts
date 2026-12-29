@@ -3,8 +3,11 @@ import { CLIPBOARD_ALARM, runClear, scheduleClear } from "./clipboard";
 import { credential, fill, pageInfo, totp } from "./fill";
 import {
   HANDOFF_ALARM,
+  abandonHandoff,
   cancelHandoff,
+  handoffTabClosed,
   injectHandoffBridge,
+  receiveDenial,
   receiveToken,
   startHandoff,
 } from "./handoff";
@@ -49,6 +52,7 @@ const handle = async (
     if (sender.tab === undefined) return failed(new Error("Refused."));
     return ok(await receiveToken(message, sender));
   }
+  if (message.type === "handoff-denied") return ok(await receiveDenial(message, sender));
   if (!extensionPage(sender)) return failed(new Error("Refused."));
   switch (message.type) {
     case "status": {
@@ -67,6 +71,9 @@ const handle = async (
       return ok(await unlock(message.username, message.password));
     case "handoff":
       await startHandoff();
+      return ok(null);
+    case "cancel-handoff":
+      await abandonHandoff();
       return ok(null);
     case "lock":
       await lock();
@@ -129,6 +136,8 @@ ext.runtime.onMessage.addListener((raw: unknown, sender, respond) => {
 ext.tabs.onUpdated.addListener((tabId, change, tab) => {
   if (change.status === "loading") void injectHandoffBridge(tabId, tab.url ?? change.url);
 });
+
+ext.tabs.onRemoved.addListener((tabId) => void handoffTabClosed(tabId));
 
 const openPopup = async (tabId?: number): Promise<void> => {
   try {

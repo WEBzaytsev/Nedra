@@ -2,6 +2,7 @@ import { Navigate, useLocation } from "react-router-dom";
 
 import DesktopConnectPage from "./pages/DesktopConnectPage";
 import DesktopSessionPage from "./pages/DesktopSessionPage";
+import ExtensionConnectPage from "./pages/ExtensionConnectPage";
 import EntriesPage from "./pages/EntriesPage";
 import FolderSettingsPage from "./pages/FolderSettingsPage";
 import GroupPage from "./pages/GroupPage";
@@ -49,6 +50,7 @@ const routes = [
   { path: "/login", element: <LoginPage /> },
   { path: "/desktop-session", element: <DesktopSessionPage /> },
   guarded("/desktop-connect", <DesktopConnectPage />),
+  guarded("/extension-connect", <ExtensionConnectPage />),
   guarded("/passwords", <Place place="all" />),
   guarded("/favorites", <Place place="favorites" />),
   guarded("/check", <Place place="check" />),

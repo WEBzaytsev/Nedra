@@ -111,19 +111,20 @@ const en = {
     recoveryRevoked: "The recovery code was revoked.",
     passwordChanged: "The password was changed.",
   },
-  extension: {
-    handoff: {
-      title: "Connect Nedra extension",
-      scope:
-        "The extension can find logins you can access and fill them when you ask. It cannot change your vault.",
-      connect: "Connect {{browser}}",
-      connecting: "Connecting…",
-      waiting:
-        "The extension did not confirm the connection. Check its popup; to try again, start a new connection there.",
-      connected: "Connected. Return to the extension.",
-      error: "Could not connect. Start a new connection from the extension popup.",
-      leave: "Return to vault",
-    },
+  connectRequest: {
+    allow: "Allow",
+    deny: "Deny",
+    denied: "Access was not granted. You can close this tab.",
+    unavailable:
+      "This request is invalid, expired or was already answered. Start the connection again.",
+  },
+  extensionConnect: {
+    title: "Allow the extension to use Nedra?",
+    description:
+      "The extension will find logins you can access and fill them when you ask. It cannot change your vault.",
+    browser: "Browser",
+    approved: "Connected. This tab is about to close.",
+    silent: "The extension did not answer. Start the connection again in its settings.",
   },
   connections: {
     title: "Connections",
@@ -714,12 +715,7 @@ const en = {
     title: "Allow Nedra Desktop?",
     description:
       "Nedra Desktop asks to connect to this server. Allow it only if you started this request in the app and the code below matches the one it shows.",
-    allow: "Allow connection",
-    deny: "Deny",
-    working: "Saving your decision…",
     approved: "Connected. Return to the app and sign in with your master password.",
-    denied: "Desktop access was not granted.",
-    unavailable: "This request is invalid, expired or was already answered.",
     sessionFailed:
       "The approved desktop session is unavailable. Start a new request in Nedra Desktop.",
     device: "Device",

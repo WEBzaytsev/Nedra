@@ -50,9 +50,6 @@
   "ui_connect_this_browser_to_your_own_nedra_server_no_account_nothing_in_between": {
     "message": "Подключите браузер к своему серверу Nedra. Без учётной записи и посредников."
   },
-  "ui_connect_to_your_own_nedra_server_the_extension_asks_your_browser_for_access_to_that_one_address_only": {
-    "message": "Подключитесь к своему серверу Nedra. Расширение запросит доступ только к этому адресу."
-  },
   "ui_connecting": {
     "message": "Подключение…"
   },
@@ -149,9 +146,6 @@
   "ui_lock_nedra": {
     "message": "Заблокировать Nedra"
   },
-  "ui_locked": {
-    "message": "Заблокировано"
-  },
   "ui_logins_for_this_site": {
     "message": "Данные для входа для этого сайта"
   },
@@ -212,9 +206,6 @@
   "ui_password": {
     "message": "Пароль"
   },
-  "ui_save": {
-    "message": "Сохранить"
-  },
   "ui_search_logins": {
     "message": "Поиск данных для входа"
   },
@@ -241,9 +232,6 @@
   },
   "ui_unlock_it_in_the_app_with_your_master_password": {
     "message": "Разблокируйте её в приложении мастер-паролем."
-  },
-  "ui_unlocked": {
-    "message": "Разблокировано"
   },
   "ui_unlocking": {
     "message": "Разблокировка…"
@@ -290,9 +278,6 @@
   },
   "ui_update_first": {
     "message": "Сначала обновите Nedra."
-  },
-  "ui_connected_open": {
-    "message": "Подключено. Откройте Nedra на панели браузера, чтобы войти."
   },
   "ui_disconnected": {
     "message": "Браузер отключён."
@@ -410,7 +395,7 @@
     "message": "Заполнено."
   },
   "ui_handoff_pending": {
-    "message": "Завершите вход во вкладке Nedra и снова откройте расширение."
+    "message": "Нажмите «Разрешить» на открытой вкладке Nedra."
   },
   "ui_unlock_first": {
     "message": "Сначала откройте хранилище Nedra, затем подключите браузер."
@@ -608,5 +593,45 @@
   },
   "bg_could_not_open": {
     "message": "Не удалось открыть Nedra."
+  },
+  "ui_allow_title": {
+    "message": "Подключите браузер"
+  },
+  "ui_allow_hint": {
+    "message": "Откроется сайт Nedra. Войдите, если нужно, и нажмите «Разрешить»."
+  },
+  "ui_open_again": {
+    "message": "Открыть вкладку заново"
+  },
+  "ui_approve_in_tab": {
+    "message": "Нажмите «Разрешить» на открывшейся вкладке $ARG1$. Браузер подключится сам.",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ui_connected": {
+    "message": "Подключено"
+  },
+  "ui_ready_hint": {
+    "message": "Откройте страницу входа и нажмите значок Nedra на панели браузера, чтобы заполнить поля."
+  },
+  "ui_sign_in_hint": {
+    "message": "Чтобы заполнять поля, нажмите значок Nedra на панели браузера и войдите."
+  },
+  "ui_connect_steps": {
+    "message": "Укажите адрес своей Nedra. Она откроется в новой вкладке, там нужно нажать «Разрешить»."
+  },
+  "bg_revoked": {
+    "message": "Доступ этого браузера отозван. Подключите его заново."
+  },
+  "bg_no_api": {
+    "message": "По адресу $ARG1$ нет API Nedra. Если API работает на другом адресе, укажите его в поле «API на другом адресе?».",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
   }
 }

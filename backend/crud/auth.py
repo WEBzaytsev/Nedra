@@ -13,6 +13,7 @@ from crud.engine import after_commit, after_rollback
 from crud.master_password import _store, fetch_vault, key_material
 from crud.settings import SettingsCRUD
 from errors import (
+    ConnectionRevoked,
     Forbidden,
     InvalidRequest,
     NotFound,
@@ -377,15 +378,17 @@ class AuthCRUD(BaseCRUD):
         full_token = response.session_token
         key = self.vault_sessions.resolve(full_token)
         user_id = self.vault_sessions.user_id(full_token)
+        connections = ConnectionsCRUD(self.session, self.vault_sessions)
+        if not await connections.extension_approved(user_id, client):
+            self.vault_sessions.revoke(full_token, scope=Scope.FULL)
+            raise ConnectionRevoked("Allow this browser in Nedra first.")
         fingerprint = self.vault_sessions.credential_fingerprint(full_token)
         token = self.vault_sessions.open_extension(
             key, user_id, fingerprint, browser, client
         )
         self.vault_sessions.revoke(full_token, scope=Scope.FULL)
         after_rollback(self.session, lambda: self.vault_sessions.revoke(token))
-        await ConnectionsCRUD(self.session, self.vault_sessions).attach_extension(
-            token, browser, client
-        )
+        await connections.attach_extension(token, browser, client)
         return ExtensionSessionCreated(
             session_token=token,
             idle_timeout_ms=self.vault_sessions.idle_timeout_ms,

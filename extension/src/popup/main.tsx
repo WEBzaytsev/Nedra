@@ -181,23 +181,12 @@ const Locked = ({ status, onUnlocked }: { status: Status; onUnlocked: (s: Status
     }
   };
 
-  const handoff = async () => {
-    setError("");
-    try {
-      await send({ type: "handoff" });
-      close();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("ui_error_could_not_open_nedra"));
-    }
-  };
-
   return (
     <main class="centered">
       <h1>{t("ui_unlock")}</h1>
       <p class="mono" style={{ fontSize: "12px" }}>
         {status.vault}
       </p>
-      {status.handoffPending && <p class="warn">{t("ui_handoff_pending")}</p>}
       <form class="stack" onSubmit={submit}>
         <label class="sr-only" for="username">
           {t("ui_username")}
@@ -233,8 +222,36 @@ const Locked = ({ status, onUnlocked }: { status: Status; onUnlocked: (s: Status
           {error}
         </p>
       )}
-      <button class="button" onClick={handoff}>
-        <Icon name="shield" size={16} /> {t("ui_unlock_in_nedra")}
+    </main>
+  );
+};
+
+const Unapproved = ({ status }: { status: Status }) => {
+  const [error, setError] = useState(status.error ?? "");
+  const handoff = async () => {
+    setError("");
+    try {
+      await send({ type: "handoff" });
+      close();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("ui_error_could_not_open_nedra"));
+    }
+  };
+
+  return (
+    <main class="centered">
+      <h1>{t("ui_allow_title")}</h1>
+      <p class="mono" style={{ fontSize: "12px" }}>
+        {status.vault}
+      </p>
+      <p>{t(status.handoffPending ? "ui_handoff_pending" : "ui_allow_hint")}</p>
+      {error && (
+        <p class="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button class="button primary" ref={focusOnMount} onClick={handoff}>
+        {t(status.handoffPending ? "ui_open_again" : "ui_connect")}
       </button>
     </main>
   );
@@ -932,6 +949,13 @@ const App = () => {
         <>
           <Header />
           <Problem status={status} onRetry={load} />
+        </>
+      );
+    case "unapproved":
+      return (
+        <>
+          <Header />
+          <Unapproved key={status.error} status={status} />
         </>
       );
     case "locked":

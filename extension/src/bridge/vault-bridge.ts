@@ -1,5 +1,6 @@
 import {
   CONNECTED_MESSAGE,
+  DENIED_MESSAGE,
   HANDOFF_REDEEM_PATTERN,
   SESSION_MESSAGE,
   TOKEN_PATTERN,
@@ -19,9 +20,18 @@ import {
   const onMessage = (event: MessageEvent) => {
     if (done || event.origin !== location.origin) return;
     const data = event.data as Record<string, unknown> | null;
+    if (typeof data !== "object" || data === null) return;
     if (
-      typeof data !== "object" ||
-      data === null ||
+      data.type === DENIED_MESSAGE &&
+      typeof data.request === "string" &&
+      TOKEN_PATTERN.test(data.request)
+    ) {
+      done = true;
+      window.removeEventListener("message", onMessage);
+      runtime.sendMessage({ type: "handoff-denied", request: data.request }).catch(() => {});
+      return;
+    }
+    if (
       Object.keys(data).length !== 3 ||
       data.type !== SESSION_MESSAGE ||
       typeof data.request !== "string" ||

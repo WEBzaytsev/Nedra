@@ -7,7 +7,7 @@ export const VERSION = __VERSION__;
 
 export const NATIVE_HOST = __NATIVE_HOST__;
 
-export const FEATURE = "browser-extension";
+export const FEATURE = "extension-approval";
 export const SESSION_HEADER = "x-nedra-session";
 export const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -19,6 +19,7 @@ export const BADGE_MS = 2_000;
 
 export const BRIDGE_SCRIPT_ID = "nedra-vault-bridge";
 export const SESSION_MESSAGE = "nedra:extension-session";
+export const DENIED_MESSAGE = "nedra:extension-denied";
 export const CONNECTED_MESSAGE = "nedra:extension-connected";
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 export const HANDOFF_REDEEM_PATTERN = /^[A-Za-z0-9_-]{22,43}$/;

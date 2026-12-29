@@ -50,9 +50,6 @@
   "ui_connect_this_browser_to_your_own_nedra_server_no_account_nothing_in_between": {
     "message": "Connect this browser to your own Nedra server. No account, nothing in between."
   },
-  "ui_connect_to_your_own_nedra_server_the_extension_asks_your_browser_for_access_to_that_one_address_only": {
-    "message": "Connect to your own Nedra server. The extension asks your browser for access to that one address only."
-  },
   "ui_connecting": {
     "message": "Connecting…"
   },
@@ -149,9 +146,6 @@
   "ui_lock_nedra": {
     "message": "Lock Nedra"
   },
-  "ui_locked": {
-    "message": "Locked"
-  },
   "ui_logins_for_this_site": {
     "message": "Logins for this site"
   },
@@ -212,9 +206,6 @@
   "ui_password": {
     "message": "Password"
   },
-  "ui_save": {
-    "message": "Save"
-  },
   "ui_search_logins": {
     "message": "Search logins"
   },
@@ -241,9 +232,6 @@
   },
   "ui_unlock_it_in_the_app_with_your_master_password": {
     "message": "Unlock it in the app with your master password."
-  },
-  "ui_unlocked": {
-    "message": "Unlocked"
   },
   "ui_unlocking": {
     "message": "Unlocking…"
@@ -290,9 +278,6 @@
   },
   "ui_update_first": {
     "message": "Update Nedra first."
-  },
-  "ui_connected_open": {
-    "message": "Connected. Open Nedra from the toolbar to unlock."
   },
   "ui_disconnected": {
     "message": "Disconnected from this browser."
@@ -410,7 +395,7 @@
     "message": "Filled."
   },
   "ui_handoff_pending": {
-    "message": "Finish unlocking in the Nedra tab, then open this again."
+    "message": "Choose Allow in the open Nedra tab."
   },
   "ui_unlock_first": {
     "message": "Unlock Nedra first, then pair this browser."
@@ -608,5 +593,45 @@
   },
   "bg_could_not_open": {
     "message": "Could not open Nedra."
+  },
+  "ui_allow_title": {
+    "message": "Connect this browser"
+  },
+  "ui_allow_hint": {
+    "message": "Your Nedra site opens. Sign in if asked and choose Allow."
+  },
+  "ui_open_again": {
+    "message": "Open the tab again"
+  },
+  "ui_approve_in_tab": {
+    "message": "Choose Allow in the tab that opened, $ARG1$. The browser then connects by itself.",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ui_connected": {
+    "message": "Connected"
+  },
+  "ui_ready_hint": {
+    "message": "Open a sign-in page and click the Nedra icon in the toolbar to fill it."
+  },
+  "ui_sign_in_hint": {
+    "message": "To fill logins, click the Nedra icon in the toolbar and sign in."
+  },
+  "ui_connect_steps": {
+    "message": "Enter the address of your Nedra. It opens in a new tab, where you choose Allow."
+  },
+  "bg_revoked": {
+    "message": "This browser's access was revoked. Connect it again."
+  },
+  "bg_no_api": {
+    "message": "No Nedra API at $ARG1$. If your API runs on another address, enter it under “API on another address?”.",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
   }
 }

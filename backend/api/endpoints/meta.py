@@ -19,5 +19,6 @@ def get_meta() -> MetaResponse:
             "bulk-entry-move",
             "mcp",
             "browser-extension",
+            "extension-approval",
         ],
     )

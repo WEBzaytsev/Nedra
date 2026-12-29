@@ -8,6 +8,7 @@ const SHAPES = {
   forget: {},
   unlock: { username: "string", password: "string" },
   handoff: {},
+  "cancel-handoff": {},
   lock: {},
   page: { tabId: "tab" },
   matches: { tabId: "tab" },
@@ -18,6 +19,7 @@ const SHAPES = {
   copied: { digest: "string" },
   settings: { subdomains: "boolean", strictClipboard: "boolean" },
   "handoff-token": { request: "string", redeem: "string" },
+  "handoff-denied": { request: "string" },
 
   "use-desktop": {},
   pair: {},
@@ -86,6 +88,7 @@ export const parseMessage = (raw: unknown): Message | null => {
     if (!TOKEN_PATTERN.test(record.request as string)) return null;
     if (!HANDOFF_REDEEM_PATTERN.test(record.redeem as string)) return null;
   }
+  if (type === "handoff-denied" && !TOKEN_PATTERN.test(record.request as string)) return null;
   return record as Message;
 };
 
@@ -103,6 +106,7 @@ export interface Login {
 
 export type Phase =
   | "setup"
+  | "unapproved"
   | "locked"
   | "unlocked"
   | "too-old"

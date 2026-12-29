@@ -1,10 +1,7 @@
-const HANDOFF_KEY = "nedraExtensionHandoff";
-
 const SESSION_MESSAGE = "nedra:extension-session";
 const CONNECTED_MESSAGE = "nedra:extension-connected";
-export const HANDOFF_ROUTE = "#/connect-extension";
-export const ACK_TIMEOUT_MS = 10_000;
-const TTL_MS = 5 * 60 * 1000;
+const DENIED_MESSAGE = "nedra:extension-denied";
+const ACK_TIMEOUT_MS = 10_000;
 const NONCE = /^[A-Za-z0-9_-]{43}$/;
 const CLIENT = /^[A-Za-z0-9_-]{22,43}$/;
 const BROWSERS = new Set([
@@ -18,44 +15,19 @@ const BROWSERS = new Set([
   "Browser",
 ]);
 
-export const captureHandoff = ({ location = window.location, history = window.history } = {}) => {
-  const hash = location.hash || "";
-  if (hash !== HANDOFF_ROUTE && !hash.startsWith(`${HANDOFF_ROUTE}?`)) return null;
-  history.replaceState(null, "", `${location.pathname}${location.search}`);
-  const params = new URLSearchParams(hash.slice(HANDOFF_ROUTE.length + 1));
-  const request = params.get("request");
-  const browser = params.get("browser");
-  const client = params.get("client");
-  const tab = params.get("tab");
-  if (
-    !NONCE.test(request ?? "") ||
-    !NONCE.test(tab ?? "") ||
-    !BROWSERS.has(browser) ||
-    (client && !CLIENT.test(client))
-  )
+// The request travels in the address fragment, so it never reaches server logs.
+export const parseHandoff = (hash) => {
+  const params = new URLSearchParams(hash.slice(1));
+  const [request, tab, browser, client] = ["request", "tab", "browser", "client"].map(
+    (name) => params.get(name) ?? ""
+  );
+  if (!NONCE.test(request) || !NONCE.test(tab) || !BROWSERS.has(browser) || !CLIENT.test(client))
     return null;
-  const handoff = { request, tab, browser, client: client || null, expires: Date.now() + TTL_MS };
-  sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(handoff));
-  return handoff;
+  return { request, tab, browser, client };
 };
 
-export const pendingHandoff = () => {
-  try {
-    const handoff = JSON.parse(sessionStorage.getItem(HANDOFF_KEY) || "null");
-    if (
-      handoff?.expires > Date.now() &&
-      NONCE.test(handoff.request) &&
-      NONCE.test(handoff.tab) &&
-      BROWSERS.has(handoff.browser) &&
-      CLIENT.test(handoff.client ?? "")
-    )
-      return handoff;
-  } catch {}
-  sessionStorage.removeItem(HANDOFF_KEY);
-  return null;
-};
-
-export const clearHandoff = () => sessionStorage.removeItem(HANDOFF_KEY);
+export const denyHandoff = (request) =>
+  window.postMessage({ type: DENIED_MESSAGE, request }, window.location.origin);
 
 export const deliverToken = ({ request, redeem }) =>
   new Promise((resolve) => {

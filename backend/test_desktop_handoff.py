@@ -393,7 +393,7 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
             rows = (await session.scalars(select(ClientConnectionModel))).all()
         self.assertEqual(len(rows), 1)
 
-    async def test_extension_unlock_upserts_and_reconnects_after_revoke(self) -> None:
+    async def test_extension_unlock_needs_approval_again_after_revoke(self) -> None:
         client = _device()
 
         async def unlock() -> str:
@@ -404,6 +404,26 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
             assert created is not None
             return created.session_token
 
+        async def approve() -> None:
+            async with self.database.transaction() as session:
+                full = await AuthCRUD(session, self.sessions).login(
+                    "admin", self.admin_password
+                )
+                assert full.session_token is not None
+                token = self.sessions.open_extension(
+                    self.sessions.resolve(full.session_token),
+                    self.admin_id,
+                    self.sessions.credential_fingerprint(full.session_token),
+                    "Firefox",
+                    client,
+                )
+                await ConnectionsCRUD(session, self.sessions).attach_extension(
+                    token, "Firefox", client
+                )
+
+        with self.assertRaises(ConnectionRevoked):
+            await unlock()
+        await approve()
         first = await unlock()
         second = await unlock()
         async with self.database.transaction(write=False) as session:
@@ -422,6 +442,9 @@ class ConnectionTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(SessionRequired):
             self.sessions.resolve(second, scope=Scope.EXTENSION)
         self.assertEqual(self.sessions.live_connection_ids(), frozenset())
+        with self.assertRaises(ConnectionRevoked):
+            await unlock()
+        await approve()
         third = await unlock()
         fresh = self.sessions.connection_id(third, scope=Scope.EXTENSION)
         self.assertNotEqual(fresh, connection_id)

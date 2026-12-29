@@ -1,7 +1,7 @@
 import { t } from "../shared/browser";
 import { request } from "./api";
 import { adoptToken, browserName } from "./session";
-import { getHandoff, getServer, installId, setHandoff } from "./storage";
+import { type PendingHandoff, getHandoff, getServer, installId, setHandoff } from "./storage";
 import { ext, randomToken, sameSecret } from "../shared/browser";
 import { HANDOFF_TTL_MS } from "../shared/constants";
 import type { MessageOf } from "../shared/messages";
@@ -54,6 +54,22 @@ const clearHandoff = async (): Promise<void> => {
   await ext.alarms.clear(HANDOFF_ALARM);
 };
 
+const closeTab = (pending: PendingHandoff): void => {
+  ext.tabs.remove(pending.tabId).catch(() => {});
+  if (pending.returnTo !== null)
+    ext.tabs.update(pending.returnTo, { active: true }).catch(() => {});
+};
+
+export const abandonHandoff = async (): Promise<void> => {
+  const pending = await getHandoff();
+  await cancelHandoff();
+  if (pending) closeTab(pending);
+};
+
+export const handoffTabClosed = async (tabId: number): Promise<void> => {
+  if ((await getHandoff())?.tabId === tabId) await cancelHandoff();
+};
+
 export const cancelHandoff = async (): Promise<void> => {
   const [pending, config] = await Promise.all([getHandoff(), getServer()]);
   if (pending && config) {
@@ -73,7 +89,7 @@ export const cancelHandoff = async (): Promise<void> => {
 export const startHandoff = async (): Promise<void> => {
   const config = await getServer();
   if (!config) throw new Error(t("bg_connect_first"));
-  await cancelHandoff();
+  await abandonHandoff();
   const requestNonce = randomToken(32);
   const tab = randomToken(32);
   const client = await installId();
@@ -81,7 +97,7 @@ export const startHandoff = async (): Promise<void> => {
   await request(config.api, "/extension/handoffs/start", {
     body: { request: requestNonce, tab, origin: config.vault, browser, client },
   });
-  const url = `${config.vault}/#/connect-extension?request=${requestNonce}&tab=${tab}&browser=${browser}&client=${client}`;
+  const url = `${config.vault}/extension-connect#request=${requestNonce}&tab=${tab}&browser=${browser}&client=${client}`;
 
   const [current] = await ext.tabs.query({ active: true, lastFocusedWindow: true });
   const returnTo = current?.id ?? null;
@@ -126,21 +142,39 @@ const senderOrigin = (sender: chrome.runtime.MessageSender): string | null => {
   }
 };
 
+const pendingFrom = async (
+  request: string,
+  sender: chrome.runtime.MessageSender
+): Promise<PendingHandoff | null> => {
+  const pending = await getHandoff();
+  return pending &&
+    Date.now() < pending.expires &&
+    sender.id === ext.runtime.id &&
+    sender.tab?.id === pending.tabId &&
+    sender.frameId === 0 &&
+    senderOrigin(sender) === pending.vault &&
+    sameSecret(request, pending.request)
+    ? pending
+    : null;
+};
+
+export const receiveDenial = async (
+  message: MessageOf<"handoff-denied">,
+  sender: chrome.runtime.MessageSender
+): Promise<boolean> => {
+  const pending = await pendingFrom(message.request, sender);
+  if (!pending) return false;
+  await cancelHandoff();
+  setTimeout(() => closeTab(pending), CLOSE_DELAY_MS);
+  return true;
+};
+
 export const receiveToken = async (
   message: MessageOf<"handoff-token">,
   sender: chrome.runtime.MessageSender
 ): Promise<boolean> => {
-  const pending = await getHandoff();
-  if (
-    !pending ||
-    Date.now() >= pending.expires ||
-    sender.id !== ext.runtime.id ||
-    sender.tab?.id !== pending.tabId ||
-    sender.frameId !== 0 ||
-    senderOrigin(sender) !== pending.vault ||
-    !sameSecret(message.request, pending.request)
-  )
-    return false;
+  const pending = await pendingFrom(message.request, sender);
+  if (!pending) return false;
 
   await clearHandoff();
   const config = await getServer();
@@ -161,12 +195,6 @@ export const receiveToken = async (
       ? (redeemed as { session_token: string }).session_token
       : null;
   const adopted = token !== null && (await adoptToken(token));
-  if (adopted) {
-    setTimeout(() => {
-      ext.tabs.remove(pending.tabId).catch(() => {});
-      if (pending.returnTo !== null)
-        ext.tabs.update(pending.returnTo, { active: true }).catch(() => {});
-    }, CLOSE_DELAY_MS);
-  }
+  if (adopted) setTimeout(() => closeTab(pending), CLOSE_DELAY_MS);
   return adopted;
 };
